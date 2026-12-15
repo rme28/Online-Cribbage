@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cribbage</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Accueil -->
+  <section id="lobby" class="screen">
+    <div class="lobby-card">
+      <h1><span class="logo-suit">♠</span> Cribbage <span class="logo-suit red">♥</span></h1>
+      <p class="sub">Partie en ligne à deux joueurs</p>
+      <label>Votre pseudo
+        <input id="inName" maxlength="16" placeholder="Pseudo" autocomplete="nickname">
+      </label>
+      <div class="block">
+        <div class="block-title">Nouvelle partie</div>
+        <div class="seg" id="segTarget">
+          <button data-v="121" class="on">121 points</button>
+          <button data-v="61">61 points</button>
+        </div>
+        <button id="btnCreate" class="btn primary">Créer la partie</button>
+      </div>
+      <div class="or">ou</div>
+      <div class="block">
+        <div class="block-title">Rejoindre une partie</div>
+        <div class="row">
+          <input id="inCode" maxlength="5" placeholder="CODE" autocomplete="off">
+          <button id="btnJoin" class="btn">Rejoindre</button>
+        </div>
+      </div>
+      <div id="lobbyErr" class="err"></div>
+      <button class="link" id="btnRulesLobby">Règles du jeu</button>
+    </div>
+  </section>
+
+  <!-- Partie -->
+  <section id="game" class="screen" hidden>
+    <header class="topbar">
+      <button class="round-btn" id="btnLeave" title="Quitter">←</button>
+      <div class="phases" id="phases">
+        <div class="ph" data-ph="discard"><span>Défausser</span></div>
+        <div class="ph" data-ph="play"><span>Jouer</span></div>
+        <div class="ph" data-ph="hand"><span>Compte de la main</span></div>
+        <div class="ph" data-ph="crib"><span>Compte du crib</span></div>
+        <div class="ph-line"><div class="ph-fill" id="phFill"></div></div>
+      </div>
+      <div class="top-right">
+        <span class="room-code" id="roomCode" title="Code de la partie"></span>
+        <button class="round-btn" id="btnSound" title="Son">♪</button>
+        <button class="round-btn" id="btnRules" title="Règles">?</button>
+      </div>
+    </header>
+
+    <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+    <div id="table">
+      <div class="zone" id="zOpp"></div>
+      <div class="zone" id="zMe"></div>
+      <div class="zone crib-zone" id="zCrib"><div class="crib-token" id="cribToken">CRIB</div></div>
+      <div class="deck" id="deck"><div class="deck-card"></div><div class="deck-card"></div><div class="deck-card"></div></div>
+
+      <div class="pinfo" id="infoOpp">
+        <div class="pname"><span class="dealer-badge" title="Donneur">♛</span><span class="dot"></span><span class="nm"></span></div>
+        <div class="prow"><div class="avatar"></div><div class="pscore">0</div></div>
+        <div class="bubble"></div>
+      </div>
+      <div class="pinfo" id="infoMe">
+        <div class="pname"><span class="dealer-badge" title="Donneur">♛</span><span class="dot"></span><span class="nm"></span></div>
+        <div class="prow"><div class="avatar"></div><div class="pscore">0</div></div>
+        <div class="bubble"></div>
+      </div>
+
+      <div id="countPill" class="pill"></div>
+      <div id="stageTitle" class="stage-title"></div>
+      <div id="cardLayer"></div>
+      <div id="popup"><div class="pop-label"></div><div class="pop-pts"></div></div>
+      <div id="status"></div>
+      <button id="btnAction" class="btn primary action" hidden></button>
+      <div id="waitBox" class="wait-box" hidden>
+        <div>En attente d'un adversaire…</div>
+        <div class="big-code" id="waitCode"></div>
+        <div class="small">Partagez ce code ou ce lien :</div>
+        <div class="row"><input id="shareLink" readonly><button class="btn" id="btnCopy">Copier</button></div>
+      </div>
+    </div>
+
+    <form class="chatbar" id="chatForm" autocomplete="off">
+      <span class="chat-ico">💬</span>
+      <input id="chatIn" maxlength="200" placeholder="Dites bonjour…">
+    </form>
+  </section>
+
+  <!-- Fin de partie -->
+  <div id="overlay" hidden>
+    <div class="ov-card">
+      <div class="ov-title" id="ovTitle"></div>
+      <div class="ov-sub" id="ovSub"></div>
+      <div class="ov-scores" id="ovScores"></div>
+      <button class="btn primary" id="btnRematch">Rejouer</button>
+      <div class="ov-wait" id="ovWait"></div>
+    </div>
+  </div>
+
+  <!-- Règles -->
+  <div id="rules" hidden>
+    <div class="rules-card">
+      <button class="round-btn close" id="btnRulesClose">✕</button>
+      <h2>Règles du Cribbage</h2>
+      <p><b>But :</b> être le premier à atteindre 121 (ou 61) points sur la planche.</p>
+      <p><b>1. Défausser :</b> chaque joueur reçoit 6 cartes et en écarte 2 dans le <b>crib</b>, qui appartient au donneur. Une carte de départ est ensuite retournée (un valet retourné rapporte 2 points au donneur).</p>
+      <p><b>2. Jouer :</b> les joueurs posent une carte à tour de rôle, en annonçant le total (sans dépasser 31).</p>
+      <ul>
+        <li>Total de 15 : 2 pts, total de 31 : 2 pts</li>
+        <li>Paire : 2 pts, brelan : 6 pts, carré : 12 pts</li>
+        <li>Suite de 3 cartes ou plus (dans n'importe quel ordre) : 1 pt par carte</li>
+        <li>« Go » : si l'adversaire ne peut plus jouer, le dernier à avoir posé marque 1 pt (ou 2 s'il atteint 31). La dernière carte jouée rapporte 1 pt.</li>
+      </ul>
+      <p><b>3. Compte :</b> le non-donneur compte sa main, puis le donneur sa main et enfin son crib, chacun avec la carte de départ :</p>
+      <ul>
+        <li>Chaque combinaison faisant 15 : 2 pts</li>
+        <li>Paires : 2 pts chacune, suites : 1 pt par carte</li>
+        <li>Couleur : 4 pts (5 avec la carte de départ ; le crib n'accepte que la couleur à 5)</li>
+        <li>Valet de la couleur de la carte de départ : 1 pt</li>
+      </ul>
+      <p>Valeurs : As = 1, figures = 10. La partie s'arrête dès qu'un joueur atteint le but.</p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

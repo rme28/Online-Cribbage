@@ -1,0 +1,31 @@
+'use strict';
+const assert = require('assert');
+const { scoreHand, scorePegging } = require('../game');
+const C = (str) => { const m = str.match(/^(A|J|Q|K|\d+)(S|H|D|C)$/); const r = { A: 1, J: 11, Q: 12, K: 13 }[m[1]] || Number(m[1]); return { r, s: m[2], uid: str + Math.random() }; };
+const H = (s) => s.split(' ').map(C);
+const tot = (h, st, crib) => scoreHand(H(h), C(st), crib).reduce((a, c) => a + c.pts, 0);
+const peg = (s) => scorePegging(H(s)).reduce((a, c) => a + c.pts, 0);
+
+assert.strictEqual(tot('5C 5D 5H JS', '5S'), 29, 'main de 29');
+assert.strictEqual(tot('5C 5D 5H 5S', 'JS'), 28);
+assert.strictEqual(tot('4C 5D 6H 6S', '5S'), 24);
+assert.strictEqual(tot('2H 4H 8H KH', 'QS'), 4, 'couleur 4');
+assert.strictEqual(tot('2H 4H 8H KH', 'QS', true), 0, 'pas de couleur 4 au crib');
+assert.strictEqual(tot('2H 4H 8H KH', '3H'), 12, 'couleur 5 + quinzes + suite');
+assert.strictEqual(tot('2H 4H 8H KH', '3H', true), 12);
+assert.strictEqual(tot('AS 3D 9C QH', '7S'), 0, 'main nulle (19)');
+assert.strictEqual(tot('JH 2C 4D 9S', 'KH'), 3, 'nobs + quinze');
+assert.strictEqual(tot('3C 3D 4H 5S', '9C'), 2 + 2 + 6 + 2, 'double suite');
+assert.strictEqual(tot('7C 8D 9H 7S', '8S'), 24, 'double double suite');
+
+assert.strictEqual(peg('5S KD'), 2);
+assert.strictEqual(peg('7S 7D 7H'), 6);
+assert.strictEqual(peg('7S 7D 7H 7C'), 12);
+assert.strictEqual(peg('3S 5D 4H'), 3);
+assert.strictEqual(peg('4S 5D 3H 6C'), 4);
+assert.strictEqual(peg('4S 5D 3H 6C 2C'), 5);
+assert.strictEqual(peg('4S 6D 5H'), 2 + 3, '15 + suite');
+assert.strictEqual(peg('KS QD JH AC'), 2, '31');
+assert.strictEqual(peg('3S 4D 3H'), 0);
+assert.strictEqual(peg('6S 4D 5H 5C'), 2, 'paire sans suite');
+console.log('Règles : OK');

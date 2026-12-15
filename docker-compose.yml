@@ -1,0 +1,8 @@
+services:
+  cribbage:
+    build: .
+    image: cribbage-web:latest
+    container_name: cribbage
+    restart: unless-stopped
+    ports:
+      - "${CRIBBAGE_PORT:-8080}:8080"
