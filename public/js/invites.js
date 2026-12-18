@@ -5,7 +5,7 @@
   const PLAYERS = [
     { value: 2, label: '2 joueurs' },
     { value: 3, label: '3 joueurs' },
-    { value: 4, label: '4 en équipes' },
+    { value: 4, label: '4 joueurs' },
   ];
   const TARGETS = [
     { value: 121, label: '121 points' },
@@ -107,7 +107,7 @@
     if (!C.state.me || banners.has(inv.id)) return;
     const total = inv.seconds * 1000;
     const left = () => Math.max(0, inv.expiresAt - Date.now());
-    const mode = `${inv.size === 4 ? '4 joueurs en équipes' : `${inv.size} joueurs`}, ${inv.target} points`;
+    const mode = `${inv.size} joueurs, ${inv.target} points`;
     const node = el(`<div class="invite-banner" role="alertdialog" aria-label="Invitation">
       <div class="inv-top">${C.avatar(inv.from)}<div class="inv-text"><b>${esc(inv.from.name)}</b> t'invite à jouer<small>${esc(mode)}</small></div><span class="inv-sec"></span></div>
       <div class="inv-bar"><i></i></div>

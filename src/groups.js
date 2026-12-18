@@ -6,7 +6,7 @@ const { HttpError } = require('./http');
 const RIGHTS = [
   { id: 'play2', label: 'Parties à 2 joueurs' },
   { id: 'play3', label: 'Parties à 3 joueurs' },
-  { id: 'play4', label: 'Parties à 4 en équipes' },
+  { id: 'play4', label: 'Parties à 4 joueurs' },
   { id: 'invite', label: 'Inviter des joueurs connectés' },
   { id: 'online', label: 'Voir les joueurs connectés et les parties en attente' },
   { id: 'visible', label: 'Apparaître dans la liste des joueurs connectés' },

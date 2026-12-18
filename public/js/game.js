@@ -36,8 +36,6 @@
         <h2 class="wait-title"></h2>
         <div class="wait-seats"></div>
         <p class="muted wait-hint"></p>
-        <div class="big-code"></div>
-        <div class="share"><input class="input share-link" readonly aria-label="Lien de la partie"><button class="btn soft small" data-copy>${icon('copy', 'sm')}Copier</button></div>
         <button class="btn green wait-invite" data-invite>${icon('invite', 'sm')}Inviter un joueur connecté</button>
       </div>
       <div class="end-veil" hidden><div class="confetti"></div><div class="end-card">
@@ -69,8 +67,8 @@
   let sideCol = [C.color('orange'), C.color('blue')];
   const cardEls = new Map();
   const landed = new Set();
-  const pegShown = [0, 1, 2].map(() => ({ front: 0, back: 0 }));
-  const pegAnim = [null, null, null];
+  const pegShown = [0, 1, 2, 3].map(() => ({ front: 0, back: 0 }));
+  const pegAnim = [null, null, null, null];
   const popQueue = [];
   let popBusy = false;
   const bubbleTimers = {};
@@ -565,7 +563,7 @@
     slot.style.top = g.yMid + g.ch / 2 - 24 + 'px';
 
     renderWait(st);
-    q('.room-chip').textContent = st.room ? `${st.room}, ${n} joueurs, ${st.target} pts` : '';
+    q('.room-chip').textContent = `${n} joueurs, ${st.target} pts`;
   }
 
   // Réglage « manche suivante automatique » : compte à rebours sur le bouton.
@@ -591,7 +589,7 @@
     const P = st.players || [];
     const missing = P.filter((p) => !p).length;
     q('.wait-title').textContent = missing === 1 ? (n === 2 ? 'On attend ton adversaire' : 'Plus qu\'un joueur') : `On attend encore ${missing} joueurs`;
-    q('.wait-hint').textContent = n === 4 ? 'Les places 1 et 3 jouent contre les places 2 et 4. Envoie ce code ou ce lien.' : 'Envoie ce code ou ce lien.';
+    q('.wait-hint').textContent = 'Ta table est visible dans les parties en attente. Tu peux aussi inviter un joueur connecté.';
     const seats = q('.wait-seats');
     const key = P.map((p) => (p ? p.key + p.connected : '-')).join('|');
     if (seats.dataset.k !== key) {
@@ -600,8 +598,6 @@
         ${p ? C.avatar(p) : `<span class="wseat-empty">${icon('plus', 'sm')}</span>`}
         <small>${p ? esc(p.name) : `Place ${s + 1}`}</small>${teams ? `<i>Équipe ${s % 2 + 1}</i>` : ''}</div>`).join('');
     }
-    q('.big-code').textContent = st.room;
-    q('.share-link').value = `${location.origin}${location.pathname}?r=${st.room}`;
   }
 
   function onCardClick(uid) {
@@ -827,14 +823,6 @@
       q('[data-leave]').onclick = leave;
       q('[data-rules]').onclick = () => C.showRules();
       q('.action').onclick = onAction;
-      q('[data-copy]').onclick = () => {
-        const i = q('.share-link');
-        i.select();
-        (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(
-          () => C.toast('Lien copié. À toi de l\'envoyer !', { icon: 'check' }),
-          () => { document.execCommand('copy'); C.toast('Lien copié.', { icon: 'check' }); },
-        );
-      };
       q('[data-invite]').onclick = () => C.pickInvite();
       q('[data-home]').onclick = leave;
       q('[data-rematch]').onclick = () => { C.sound.play('click'); act({ type: 'ready' }); };

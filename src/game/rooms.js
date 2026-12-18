@@ -6,13 +6,14 @@ const stats = require('./stats');
 const realtime = require('../realtime');
 const { EventEmitter } = require('events');
 const { HttpError } = require('../http');
+const { TIME_SCALE } = require('../config');
 
 // Prévient l'accueil quand la liste des parties ou l'état des joueurs change.
 const events = new EventEmitter();
 const changed = () => events.emit('change');
 
-const rooms = new Map();    // code -> salon
-const userRoom = new Map(); // clé joueur -> code
+const rooms = new Map();    // identifiant interne -> salon
+const userRoom = new Map(); // clé joueur -> identifiant du salon
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function newCode() {
@@ -32,7 +33,7 @@ function playersInfo(room) {
 function viewFor(room, seat) {
   const base = room.game
     ? room.game.view(seat)
-    : { phase: 'waiting', target: room.target, n: room.size, teams: room.size === 4, scores: Array(room.size === 4 ? 2 : room.size).fill(0), backs: Array(room.size === 4 ? 2 : room.size).fill(0), events: [] };
+    : { phase: 'waiting', target: room.target, n: room.size, teams: false, scores: Array(room.size).fill(0), backs: Array(room.size).fill(0), events: [] };
   return { ...base, you: seat, players: playersInfo(room), room: room.code, host: room.host };
 }
 
@@ -82,7 +83,7 @@ function create(p, target, players) {
 
 function join(p, code) {
   const room = rooms.get(String(code || '').toUpperCase().trim());
-  if (!room) throw new HttpError(404, 'Partie introuvable. Vérifie le code.');
+  if (!room) throw new HttpError(404, 'Cette partie n\'existe plus.');
   if (room.seats.some((s) => s && s.key === p.key)) { push(room); return room.code; }
   const seat = room.seats.findIndex((s) => !s);
   if (seat < 0 || room.game) throw new HttpError(409, 'Cette partie est déjà complète.');
@@ -162,6 +163,7 @@ function listOpen() {
   const out = [];
   for (const room of rooms.values()) {
     if (room.game || !room.seats.some((s) => !s)) continue;
+    if (!room.seats.some((s) => s && realtime.isOnline(s.key))) continue; // table fantôme en sursis
     const host = room.seats.find((s) => s && s.key === room.host) || room.seats.find(Boolean);
     out.push({
       code: room.code,
@@ -185,18 +187,44 @@ const refresh = (key) => {
 realtime.bus.on('online', refresh);
 realtime.bus.on('offline', refresh);
 
-// Ménage des salons abandonnés.
-setInterval(() => {
+// Salons fantômes : quelqu'un crée une table puis quitte le site.
+// À une table en attente, un joueur déconnecté perd sa place après un court délai
+// (le temps de recharger la page) ; la table disparaît quand elle est vide.
+// Une partie commencée dont plus personne n'est connecté est fermée au bout de 10 minutes.
+const SEAT_GRACE = 30000 * TIME_SCALE;
+const GAME_GRACE = 600000 * TIME_SCALE;
+const offSince = new Map(); // clé joueur -> date de déconnexion
+
+realtime.bus.on('offline', (key) => offSince.set(key, Date.now()));
+realtime.bus.on('online', (key) => offSince.delete(key));
+
+function offlineFor(key, now) {
+  if (realtime.isOnline(key)) { offSince.delete(key); return 0; }
+  if (!offSince.has(key)) offSince.set(key, now);
+  return now - offSince.get(key);
+}
+
+function sweep() {
   const now = Date.now();
-  for (const [code, room] of rooms) {
-    const anyone = room.seats.some((s) => s && realtime.isOnline(s.key));
-    if (!anyone && now - room.lastActive > 2 * 3600 * 1000) {
-      if (room.game) room.game.destroy();
-      room.seats.forEach((s) => s && userRoom.delete(s.key));
-      rooms.delete(code);
-      changed();
+  for (const room of [...rooms.values()]) {
+    if (room.game) {
+      if (room.seats.every((s) => !s || offlineFor(s.key, now) > GAME_GRACE)) close(room);
+      continue;
+    }
+    for (const s of room.seats.filter(Boolean)) {
+      if (offlineFor(s.key, now) > SEAT_GRACE) leave(s);
     }
   }
-}, 60000).unref();
+  for (const key of offSince.keys()) if (!userRoom.has(key)) offSince.delete(key);
+}
 
-module.exports = { sizeOf, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };
+function close(room) {
+  if (room.game) room.game.destroy();
+  room.seats.forEach((s) => s && userRoom.delete(s.key));
+  rooms.delete(room.code);
+  changed();
+}
+
+setInterval(sweep, Math.max(50, 5000 * TIME_SCALE)).unref();
+
+module.exports = { sweep, sizeOf, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };

@@ -32,11 +32,6 @@
 .mode-foot small { font-size: 12px; opacity: .85; font-weight: 600; }
 .mode-foot b { font-size: 18px; }
 
-.join { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.join-text { flex: 1; min-width: 220px; }
-.join-text p { margin: 4px 0 0; font-size: 15px; }
-.join-form { display: flex; gap: 10px; flex: 1; min-width: 260px; }
-.input.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 800; text-align: center; flex: 1; min-width: 0; }
 
 .resume { display: flex; align-items: center; gap: 14px; border-left: 4px solid var(--green); animation: rise .4s var(--spring); }
 .resume > div { flex: 1; }
@@ -86,10 +81,6 @@
   .lobby { grid-template-columns: 1fr; }
 }
 @media (max-width: 680px) {
-  .join-form { min-width: 0; width: 100%; flex-direction: column; }
-  .join-form .btn { width: 100%; }
-  .join-text { min-width: 0; }
-  .join { flex-direction: column; align-items: stretch; }
   .mode-foot { gap: 16px; }
   .open-room { flex-wrap: wrap; gap: 10px 12px; }
   .or-text { flex: 1 1 150px; }

@@ -91,7 +91,7 @@
 
   // ---------------------------------------------------------------- Succès
   const RANKS = [{ value: 'bronze', label: 'Bronze' }, { value: 'silver', label: 'Argent' }, { value: 'gold', label: 'Or' }];
-  const FORMATS = [{ value: 0, label: 'Tous les formats' }, { value: 2, label: '2 joueurs' }, { value: 3, label: '3 joueurs' }, { value: 4, label: '4 en équipes' }];
+  const FORMATS = [{ value: 0, label: 'Tous les formats' }, { value: 2, label: '2 joueurs' }, { value: 3, label: '3 joueurs' }, { value: 4, label: '4 joueurs' }];
   const BADGE_ICONS = ['trophy', 'star', 'crown', 'flame', 'bolt', 'medal', 'cards', 'spade', 'heart', 'club', 'diamond', 'clock', 'compass', 'rocket', 'users', 'hash', 'coffee', 'ghost', 'mushroom', 'moon', 'sun', 'leaf', 'anchor', 'fox'];
 
   function editor(data, a, done) {

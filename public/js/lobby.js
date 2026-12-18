@@ -1,5 +1,5 @@
 'use strict';
-/* Accueil : créer une partie, rejoindre avec un code, reprendre sa partie. */
+/* Accueil : créer une partie, rejoindre une table en attente, reprendre sa partie. */
 (() => {
   const { $, esc, el, icon } = C;
 
@@ -11,7 +11,7 @@
   const PLAYERS = [
     { value: 2, label: '2 joueurs' },
     { value: 3, label: '3 joueurs' },
-    { value: 4, label: '4 en équipes' },
+    { value: 4, label: '4 joueurs' },
   ];
   let players = Number(localStorage.getItem('crib.players')) || 2;
 
@@ -49,13 +49,6 @@
             <div class="sec-head"><h2>Parties en attente</h2><span class="count-badge" data-rooms-count></span></div>
             <div class="room-list"></div>
           </section>
-          <div class="card join">
-            <div class="join-text"><h2>Rejoindre une partie</h2><p class="muted">Un ami t'a donné un code à 5 lettres.</p></div>
-            <form class="join-form" autocomplete="off">
-              <input class="input code" name="code" maxlength="5" placeholder="CODE" aria-label="Code de la partie">
-              <button class="btn" type="submit">${icon('enter', 'sm')}Rejoindre</button>
-            </form>
-          </div>
           <div class="shortcuts"></div>
         </div>
         <aside class="lobby-side">
@@ -67,9 +60,9 @@
             <h2>Comment ça marche</h2>
             <ol class="steps">
               <li><b>Choisis</b> 2, 3 ou 4 joueurs, puis 121 ou 61 points.</li>
-              <li><b>Invite</b> un joueur connecté, ou envoie le code à tes amis.</li>
+              <li><b>Invite</b> un joueur connecté, ou attends qu'on rejoigne ta table.</li>
               <li><b>La partie démarre</b> dès que la table est complète.</li>
-              <li><b>À 4</b>, tu joues en équipe avec la personne en face.</li>
+              <li><b>Chacun pour soi</b>, à 2, 3 ou 4.</li>
             </ol>
           </div>
         </aside></div>`);
@@ -95,11 +88,9 @@
       if (!isRoot && !allowed.length) {
         $('.modes-head', root).hidden = true;
         $('.modes', root).innerHTML = `<div class="card empty">${icon('lock', 'lg')}<p>Aucun format de partie ne t'est ouvert pour l'instant. Demande à un administrateur.</p></div>`;
-        $('.join', root).remove();
       } else if (isRoot) {
         $('.modes-head', root).hidden = true;
         $('.modes', root).innerHTML = `<div class="card empty">${icon('crown', 'lg')}<p>Le compte root administre le jeu mais ne joue pas.</p></div>`;
-        $('.join', root).remove();
       } else {
         if (!allowed.some((o) => o.value === players)) players = allowed[0].value;
         MODES.forEach((m, i) => {
@@ -123,21 +114,11 @@
           C.sound.play('click');
           C.$$('.mode-players', root).forEach((b) => { b.textContent = v; b.classList.toggle('bump', false); void b.offsetWidth; b.classList.add('bump'); });
         }));
-        const form = $('.join-form', root);
-        const code = new URLSearchParams(location.search).get('r');
-        if (code) form.code.value = code.toUpperCase();
-        form.code.addEventListener('input', () => { form.code.value = form.code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-        form.onsubmit = (e) => {
-          e.preventDefault();
-          const v = form.code.value.trim();
-          if (v.length < 5) { C.toast('Le code fait 5 caractères.', { kind: 'error' }); return; }
-          joinRoom(v);
-        };
       }
 
       if (C.state.room) {
         const r = el(`<div class="card resume"><span class="resume-dot"></span>
-          <div><b>Tu as une partie en cours</b><p class="muted">Code ${esc(C.state.room)}. Les autres t'attendent peut-être.</p></div>
+          <div><b>Tu as une partie en cours</b><p class="muted">Les autres t'attendent peut-être.</p></div>
           <button class="btn green">${icon('play', 'sm')}Reprendre</button></div>`);
         $('.btn', r).onclick = () => C.go('#/jeu');
         $('.resume-slot', root).append(r);
@@ -157,7 +138,7 @@
   // ---------------------------------------------------------------- accueil en direct
   let mounted = null;
   const STATUS = { free: 'Disponible', waiting: 'Attend une partie', playing: 'En partie' };
-  const modeText = (r) => `${r.size === 4 ? '4 en équipes' : `${r.size} joueurs`}, ${r.target} pts`;
+  const modeText = (r) => `${r.size} joueurs, ${r.target} pts`;
 
   function renderRooms() {
     const box = $('.room-list', mounted);
@@ -232,5 +213,4 @@
 
 
   C.route('#/', screen);
-  C.joinRoom = joinRoom;
 })();

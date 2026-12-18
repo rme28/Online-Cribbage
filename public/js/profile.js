@@ -9,7 +9,7 @@
     { id: 'securite', label: 'Sécurité' },
   ];
   const mini = (c) => C.mini(c);
-  const modes = { 2: '2 joueurs', 3: '3 joueurs', 4: '4 en équipes' };
+  const modes = { 2: '2 joueurs', 3: '3 joueurs', 4: '4 joueurs' };
 
   // Carte de niveau : titre, barre d'expérience.
   C.levelCard = (lv) => `<div class="lvl"><span class="lvl-num"><small>Niveau</small><b>${lv.level}</b></span>

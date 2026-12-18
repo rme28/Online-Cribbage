@@ -152,9 +152,6 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
 .wseat.on .avatar { animation: pop .4s var(--spring); }
 .wseat-empty { width: 40px; height: 40px; border-radius: 50%; border: 2px dashed var(--surface-3); display: grid; place-items: center; color: var(--faint); animation: blink 1.6s infinite; }
 @keyframes blink { 50% { opacity: .4; } }
-.big-code { font-size: 44px; font-weight: 800; letter-spacing: .25em; color: var(--brand); padding-left: .25em; }
-.share { display: flex; gap: 8px; width: 100%; }
-.share .input { font-size: 14px; }
 .wait-invite { width: 100%; margin-top: 4px; }
 
 /* Fin de partie : bilan */

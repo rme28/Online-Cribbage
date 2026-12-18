@@ -71,6 +71,8 @@ class Client {
   }
   on(fn) { this.listeners.push(fn); }
   close() { this.closed = true; if (this.req) this.req.destroy(); }
+  // Ferme seulement le flux temps réel, comme un onglet qu'on quitte.
+  disconnect() { if (this.req) this.req.destroy(); this.req = null; }
 
   // Attend un événement temps réel précis (déjà reçu ou à venir).
   waitEvent(name, pred = () => true, ms = 8000) {

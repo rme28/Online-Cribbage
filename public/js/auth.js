@@ -49,7 +49,7 @@
           <div class="auth-brand"><span class="logo-mark">${icon('spade')}</span><div><h1>Cribbage</h1><p class="muted">Le jeu de cartes, la planche et les copains.</p></div></div>
           <div class="tabs" role="tablist">
             <button role="tab" data-t="login">Connexion</button>
-            <button role="tab" data-t="register">Inscription</button>
+            ${s.registration ? '<button role="tab" data-t="register">Inscription</button>' : ''}
             <span class="tabs-bar"></span>
           </div>
           <form class="auth-form" novalidate></form>
@@ -68,7 +68,8 @@
 
       function draw() {
         $$('.tabs button', root).forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-        $('.tabs', root).hidden = tab === 'guest';
+        // Sans inscription ouverte, il n'y a qu'une façon d'entrer : pas d'onglets.
+        $('.tabs', root).hidden = tab === 'guest' || !s.registration;
         placeBar();
         picker = null;
         if (tab === 'login') {
@@ -79,12 +80,11 @@
             <button class="btn block" type="submit">${icon('enter', 'sm')}Me connecter</button>`;
         } else if (tab === 'register') {
           form.innerHTML = `
-            ${s.registration ? '' : '<p class="pill red">Les inscriptions sont fermées pour le moment.</p>'}
             <label class="field"><span>Pseudo</span><input class="input" name="name" autocomplete="username" maxlength="16" required></label>
             <label class="field"><span>Mot de passe</span><input class="input" name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="6 caractères minimum"></label>
             <div class="field"><span>Avatar</span><div class="pick-slot"></div></div>
             <p class="form-err" role="alert"></p>
-            <button class="btn block" type="submit" ${s.registration ? '' : 'disabled'}>Créer mon compte</button>`;
+            <button class="btn block" type="submit">Créer mon compte</button>`;
           picker = C.avatarPicker();
           $('.pick-slot', form).append(picker.el);
         } else {

@@ -1,6 +1,6 @@
 'use strict';
 // Moteur d'une partie de Cribbage de 2 à 4 joueurs : déroulé, tours et arbitrage.
-// À 4, les places 0 et 2 jouent contre les places 1 et 3 (équipes).
+// À 4, chacun joue pour soi.
 const { elementId } = require('./elements');
 const { val, newDeck, scoreHand, scorePegging } = require('./rules');
 const { TIME_SCALE } = require('../config');
@@ -11,8 +11,7 @@ const hid = (c) => ({ uid: c.uid });
 class Game {
   constructor(opts, onChange) {
     this.n = [2, 3, 4].includes(opts.players) ? opts.players : 2;
-    this.teams = this.n === 4;
-    this.sides = this.teams ? 2 : this.n;
+    this.sides = this.n; // chacun pour soi, à 2, 3 ou 4
     this.target = opts.target === 61 ? 61 : 121;
     this.onChange = onChange || (() => {});
     this.onEnd = opts.onEnd || (() => {});
@@ -26,7 +25,7 @@ class Game {
     this.phase = 'cutdeal';
   }
 
-  sideOf(seat) { return this.teams ? seat % 2 : seat; }
+  sideOf(seat) { return seat; }
   get handSize() { return this.n === 2 ? 6 : 5; }
   get discardCount() { return this.n === 2 ? 2 : 1; }
   seats() { return Array.from({ length: this.n }, (_, i) => i); }
@@ -349,7 +348,7 @@ class Game {
     return {
       phase: this.phase,
       n: this.n,
-      teams: this.teams,
+      teams: false,
       sides: this.sides,
       target: this.target,
       dealer: this.dealer,

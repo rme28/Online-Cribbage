@@ -159,17 +159,35 @@ for (const players of [3, 4]) {
     assert.strictEqual(first.discardCount, 1);
     assert.strictEqual(first.crib.length, players === 3 ? 1 : 0);
     const end = await cs[0].waitFor((s) => s.phase === 'gameover', 90000);
-    assert.strictEqual(end.scores.length, players === 4 ? 2 : 3);
+    assert.strictEqual(end.scores.length, players);
     assert.ok(end.scores.includes(61));
     assert.strictEqual(end.stats.length, players);
     assert.ok(cs.every((c) => !c.leak), 'aucune fuite de cartes adverses');
-    // Les deux partenaires d'une équipe voient le même score.
-    if (players === 4) {
-      const s2 = await cs[2].waitFor((s) => s.phase === 'gameover');
-      assert.deepStrictEqual(s2.scores, end.scores);
-    }
   });
 }
+
+test('tables fantômes', async (t) => {
+  const srv = await startServer();
+  const [a, b] = [new Client(srv.base), new Client(srv.base)];
+  t.after(() => { a.close(); b.close(); srv.stop(); });
+  await a.call('POST', '/api/auth/guest', { name: 'Alice' });
+  await b.call('POST', '/api/auth/guest', { name: 'Bruno' });
+  await a.listen();
+  await b.listen();
+  const { room } = await a.call('POST', '/api/rooms', { target: 61, players: 3 });
+  await b.call('POST', `/api/rooms/${room}/join`);
+  await b.waitEvent('lobby', (l) => l.rooms.some((r) => r.code === room && r.count === 2));
+  // Alice quitte le site : elle perd sa place, Bruno reste seul à la table.
+  a.disconnect();
+  await b.waitFor((s) => s.phase === 'waiting' && s.players.filter(Boolean).length === 1, 10000);
+  assert.strictEqual((await a.call('GET', '/api/me')).room, null);
+  // Bruno part à son tour : la table disparaît.
+  b.disconnect();
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.strictEqual((await b.call('GET', '/api/me')).room, null);
+  assert.strictEqual((await b.call('GET', '/api/lobby')).rooms.length, 0);
+  await assert.rejects(a.call('POST', `/api/rooms/${room}/join`), { status: 404 });
+});
 
 test('accueil en direct et invitations', async (t) => {
   const srv = await startServer();
@@ -309,7 +327,7 @@ test('administration : statuts, groupes et droits, réglages, succès, sauvegard
   await assert.rejects(a.call('POST', '/api/achievements', { name: 'Test', trigger: 'played', threshold: 1 }), { status: 403 });
   await r.call('POST', `/api/admin/players/${idOf('Alice')}/status`, { status: 'admin' });
   const made = (await a.call('POST', '/api/achievements', { name: 'Bienvenue', trigger: 'played', threshold: 2, players: 4, rank: 'gold', icon: 'star' })).achievement;
-  assert.strictEqual(made.description, 'Termine 2 parties à 4 en équipes.');
+  assert.strictEqual(made.description, 'Termine 2 parties à 4 joueurs.');
   await assert.rejects(a.call('POST', '/api/achievements/premier-pas/delete'), { status: 400 });
   await a.call('POST', `/api/achievements/${made.id}/delete`);
   await assert.rejects(a.call('POST', `/api/admin/players/${idOf('Bruno')}/status`, { status: 'superadmin' }), { status: 403 });

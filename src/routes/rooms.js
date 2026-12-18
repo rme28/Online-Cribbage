@@ -1,7 +1,8 @@
 'use strict';
 // Parties : créer, rejoindre, quitter, jouer, discuter.
 const { route, readJson } = require('../http');
-const { requirePlayer, checkFormat } = require('../access');
+const { requirePlayer, checkFormat, can } = require('../access');
+const { HttpError } = require('../http');
 const rooms = require('../game/rooms');
 
 route('POST', '/api/rooms', async (req) => {
@@ -13,6 +14,8 @@ route('POST', '/api/rooms', async (req) => {
 
 route('POST', '/api/rooms/:code/join', async (req, res, params) => {
   const p = requirePlayer(req);
+  // On rejoint seulement une table visible dans les parties en attente (pas de code à partager).
+  if (!can(p, 'online')) throw new HttpError(403, 'Tu ne vois pas les parties en attente.');
   const size = rooms.sizeOf(params.code);
   if (size) checkFormat(p, size);
   return { room: rooms.join(p, params.code) };

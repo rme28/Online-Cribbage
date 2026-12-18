@@ -8,7 +8,7 @@ const stats = require('./game/stats');
 const realtime = require('./realtime');
 
 const plural = (n, one, many) => (n > 1 ? many : one);
-const FORMATS = { 0: '', 2: ' à 2 joueurs', 3: ' à 3 joueurs', 4: ' à 4 en équipes' };
+const FORMATS = { 0: '', 2: ' à 2 joueurs', 3: ' à 3 joueurs', 4: ' à 4 joueurs' };
 
 // Déclencheurs proposés dans l'éditeur, avec la phrase qui décrit la condition.
 const TRIGGERS = {
@@ -49,7 +49,7 @@ const BUILTIN = [
   ['skunk', 'Skunk !', 'skunks', 1, 0, 'bronze', 'bolt'],
   ['dresseur', 'Dresseur de skunks', 'skunks', 5, 0, 'gold', 'bolt'],
   ['trio', 'Trio gagnant', 'won', 1, 3, 'silver', 'users'],
-  ['equipe', 'Esprit d\'équipe', 'won', 1, 4, 'silver', 'users'],
+  ['equipe', 'Roi de la table', 'won', 1, 4, 'silver', 'users'],
   ['marathon', 'Marathonien', 'wins_121', 5, 0, 'silver', 'clock'],
   ['sur-le-fil', 'Sur le fil', 'close_wins', 1, 0, 'silver', 'compass'],
   ['roi-du-jeu', 'Roi du jeu', 'peg_total', 500, 0, 'silver', 'spade'],
@@ -78,6 +78,9 @@ function seed(force = false) {
     if (!q.byId.get(id)) q.insert.run(id, name, trigger, threshold, players, rank, icon, desc, 1, now + i);
     else if (force) q.update.run(name, trigger, threshold, players, rank, icon, desc, id);
   });
+  // Les parties à 4 ne se jouent plus en équipes : on renomme l'ancien succès s'il n'a pas été modifié.
+  const old = q.byId.get('equipe');
+  if (old && old.name === 'Esprit d\'équipe') q.update.run('Roi de la table', old.trigger, old.threshold, old.players, old.rank, old.icon, describe(old.trigger, old.threshold, old.players), 'equipe');
 }
 
 const pub = (a) => ({ id: a.id, name: a.name, trigger: a.trigger, threshold: a.threshold, players: a.players, rank: a.rank, icon: a.icon, description: a.description, builtin: !!a.builtin });
