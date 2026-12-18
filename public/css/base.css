@@ -268,3 +268,9 @@ body.reduce *, body.reduce *::before, body.reduce *::after { animation-duration:
   .pf-danger > div, .pf-row > div { flex-basis: 100%; }
 }
 .pf .avpick-prev { display: none; }
+
+/* Pas de curseur de saisie ailleurs que dans les champs (navigation au curseur, clics sur du texte). */
+body { caret-color: transparent; }
+input, textarea, [contenteditable] { caret-color: auto; }
+.game-screen { -webkit-user-select: none; user-select: none; }
+.game-screen input { -webkit-user-select: text; user-select: text; }

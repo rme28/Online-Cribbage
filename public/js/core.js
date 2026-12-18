@@ -350,6 +350,18 @@ window.C = (() => {
         return ctx;
       } catch { return null; }
     };
+    // Sortie commune : un filtre adoucit les aigus et un compresseur évite les pics.
+    let out = null;
+    const bus = (a) => {
+      if (out) return out;
+      const lp = a.createBiquadFilter(), comp = a.createDynamicsCompressor(), g = a.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = 0.5;
+      comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
+      g.gain.value = 0.9;
+      lp.connect(comp); comp.connect(g); g.connect(a.destination);
+      out = lp;
+      return out;
+    };
     const tone = (a, f, { dur = 0.18, type = 'triangle', vol = 0.16, at = 0, to = null } = {}) => {
       const t = a.currentTime + at;
       const o = a.createOscillator(), g = a.createGain();
@@ -357,35 +369,42 @@ window.C = (() => {
       o.frequency.setValueAtTime(f, t);
       if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.014);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(a.destination);
+      o.connect(g); g.connect(bus(a));
       o.start(t); o.stop(t + dur + 0.02);
     };
-    const noise = (a, { dur = 0.08, freq = 2400, q = 0.8, vol = 0.3, at = 0, type = 'bandpass' } = {}) => {
+    // Souffle filtré avec une montée douce : le frottement d'une carte plutôt qu'un claquement.
+    const noise = (a, { dur = 0.08, freq = 2400, q = 0.8, vol = 0.3, at = 0, type = 'bandpass', attack = 0.012, sweep = null } = {}) => {
       const t = a.currentTime + at;
       const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
+      let last = 0;
+      for (let i = 0; i < d.length; i++) { last = last * 0.55 + (Math.random() * 2 - 1) * 0.45; d[i] = last; }
       const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-      f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
-      src.buffer = buf; src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+      f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(freq, t);
+      if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.buffer = buf; src.connect(f); f.connect(g); g.connect(bus(a)); src.start(t); src.stop(t + dur + 0.02);
     };
     const SOUNDS = {
-      card: (a) => noise(a, { dur: 0.09, freq: 2600, vol: 0.32 }),
-      deal: (a) => noise(a, { dur: 0.06, freq: 3400, vol: 0.22 }),
-      flip: (a) => noise(a, { dur: 0.05, freq: 4200, type: 'highpass', vol: 0.18 }),
-      place: (a) => { noise(a, { dur: 0.1, freq: 1800, vol: 0.35 }); tone(a, 140, { dur: 0.08, type: 'sine', vol: 0.12 }); },
-      peg: (a) => tone(a, 1500, { dur: 0.045, type: 'sine', vol: 0.05 }),
-      click: (a) => tone(a, 900, { dur: 0.04, type: 'square', vol: 0.03 }),
+      card: (a) => noise(a, { dur: 0.16, freq: 1700, sweep: 900, q: 0.6, vol: 0.16, attack: 0.02 }),
+      deal: (a) => { noise(a, { dur: 0.14, freq: 2200, sweep: 1100, q: 0.5, vol: 0.12, attack: 0.025 }); tone(a, 190, { dur: 0.07, type: 'sine', vol: 0.025, at: 0.09 }); },
+      flip: (a) => noise(a, { dur: 0.09, freq: 2600, sweep: 1500, q: 0.7, vol: 0.08, attack: 0.012 }),
+      place: (a) => { noise(a, { dur: 0.13, freq: 1100, type: 'lowpass', q: 0.4, vol: 0.18, attack: 0.008 }); tone(a, 170, { dur: 0.1, type: 'sine', vol: 0.06 }); },
+      peg: (a) => tone(a, 1320, { dur: 0.06, type: 'sine', vol: 0.035 }),
+      click: (a) => { tone(a, 620, { dur: 0.07, type: 'sine', vol: 0.05, to: 540 }); noise(a, { dur: 0.04, freq: 1800, q: 0.6, vol: 0.03, attack: 0.004 }); },
       ok: (a) => { tone(a, 660, { dur: 0.16 }); tone(a, 990, { dur: 0.22, at: 0.08 }); },
       combo: (a) => [523, 659, 784, 1046].forEach((f, i) => tone(a, f, { dur: 0.22, at: i * 0.07, vol: 0.14 })),
       go: (a) => tone(a, 330, { dur: 0.16, type: 'sine', vol: 0.12, to: 260 }),
-      error: (a) => tone(a, 200, { dur: 0.2, type: 'square', vol: 0.05, to: 120 }),
+      error: (a) => tone(a, 220, { dur: 0.22, type: 'triangle', vol: 0.08, to: 150 }),
       win: (a) => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(a, f, { dur: 0.35, at: i * 0.1, vol: 0.14 })),
       lose: (a) => [523, 440, 349, 262].forEach((f, i) => tone(a, f, { dur: 0.32, at: i * 0.14, vol: 0.12 })),
       success: (a) => { [1046, 1318, 1568].forEach((f, i) => tone(a, f, { dur: 0.3, at: i * 0.06, type: 'sine', vol: 0.1 })); },
-      shuffle: (a) => { for (let i = 0; i < 9; i++) noise(a, { dur: 0.05, freq: 2800 + (i % 3) * 500, vol: 0.14 + (i % 2) * 0.06, at: i * 0.045 }); },
+      shuffle: (a) => { for (let i = 0; i < 8; i++) noise(a, { dur: 0.09, freq: 1900 + (i % 3) * 300, sweep: 1000, q: 0.5, vol: 0.05 + (i % 2) * 0.025, at: i * 0.05, attack: 0.015 }); },
       fifteen: (a) => { tone(a, 784, { dur: 0.14, vol: 0.13 }); tone(a, 1175, { dur: 0.26, at: 0.07, vol: 0.13 }); tone(a, 1568, { dur: 0.2, at: 0.07, type: 'sine', vol: 0.05 }); },
       thirtyone: (a) => { [523, 784, 1046].forEach((f, i) => tone(a, f, { dur: 0.16, at: i * 0.06, vol: 0.12 })); tone(a, 1568, { dur: 0.45, at: 0.2, type: 'sine', vol: 0.1 }); },
       turn: (a) => { tone(a, 740, { dur: 0.12, type: 'sine', vol: 0.09 }); tone(a, 988, { dur: 0.2, at: 0.1, type: 'sine', vol: 0.09 }); },

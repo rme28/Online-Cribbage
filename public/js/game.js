@@ -493,7 +493,7 @@
       if (it.cls) it.cls.split(' ').filter(Boolean).forEach((c) => e.classList.add(c));
       if (it.cls.includes('land')) landed.add(it.c.uid);
     }
-    if (moved && !fresh) C.sound.play('card');
+    if (moved && !fresh && !quiet) C.sound.play('card');
 
     // Étapes
     let idx = -1;
@@ -821,7 +821,12 @@
   }
 
   // ---------------------------------------------------------------- écran
-  const onResize = () => render();
+  // La table change de taille après l'arrivée sur l'écran (planche, polices, barre du haut) :
+  // on recalcule la taille des cartes à chaque changement, pas seulement quand la fenêtre bouge.
+  let resizeFrame = 0;
+  let tableObserver = null;
+  let quiet = false; // pas de bruit de carte quand seule la taille change
+  const onResize = () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(() => { if (root && S) { quiet = true; render(); quiet = false; } }); };
   const screen = {
     mount(view) {
       if (!C.state.room && !C.state.game) { C.go('#/'); return; }
@@ -851,11 +856,14 @@
         inp.value = '';
       };
       window.addEventListener('resize', onResize);
+      if ('ResizeObserver' in window) { tableObserver = new ResizeObserver(onResize); tableObserver.observe(q('.table')); }
       if (C.state.game) onState(C.state.game);
     },
     unmount() {
       stopAutoNext();
       window.removeEventListener('resize', onResize);
+      if (tableObserver) { tableObserver.disconnect(); tableObserver = null; }
+      cancelAnimationFrame(resizeFrame);
       clearTimeout(endTimer); endTimer = null;
       pegAnim.forEach((a) => cancelAnimationFrame(a));
       root = null;
