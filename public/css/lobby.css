@@ -6,7 +6,6 @@
 
 .modes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: -4px; }
 .modes-head h2 { margin: 0; }
-.players-slot .seg button { white-space: nowrap; padding: 8px 14px; }
 .mode-players { display: inline-block; }
 .mode-players.bump { animation: bump .35s var(--spring); }
 @keyframes bump { 40% { transform: scale(1.35); } }

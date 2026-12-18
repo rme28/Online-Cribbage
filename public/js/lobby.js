@@ -8,17 +8,11 @@
     { target: 61, color: 'blue', title: 'Partie courte', sub: 'Une partie en 61 points, pour la pause.', art: 'clock', time: '15 min' },
   ];
 
-  const PLAYERS = [
-    { value: 2, label: '2 joueurs' },
-    { value: 3, label: '3 joueurs' },
-    { value: 4, label: '4 joueurs' },
-  ];
-  let players = Number(localStorage.getItem('crib.players')) || 2;
 
   async function createRoom(target, btn) {
     if (btn) btn.classList.add('busy');
     try {
-      await C.api('POST', 'api/rooms', { target, players });
+      await C.api('POST', 'api/rooms', { target });
       C.sound.play('ok');
       C.go('#/jeu');
     } catch (e) {
@@ -43,7 +37,7 @@
         <div class="lobby-main">
           <div class="hello"><h1>Salut ${esc(me.name)}</h1><p class="muted">On se fait une partie ?</p></div>
           <div class="resume-slot"></div>
-          <div class="modes-head"><h2>Nouvelle partie</h2><div class="players-slot"></div></div>
+          <div class="modes-head"><h2>Nouvelle partie</h2><span class="muted small">De 2 à 4 joueurs, tu lances quand la table est prête.</span></div>
           <div class="modes"></div>
           <section class="open-rooms card">
             <div class="sec-head"><h2>Parties en attente</h2><span class="count-badge" data-rooms-count></span></div>
@@ -59,9 +53,9 @@
           <div class="card">
             <h2>Comment ça marche</h2>
             <ol class="steps">
-              <li><b>Choisis</b> 2, 3 ou 4 joueurs, puis 121 ou 61 points.</li>
+              <li><b>Choisis</b> une partie classique (121 points) ou courte (61 points).</li>
               <li><b>Invite</b> un joueur connecté, ou attends qu'on rejoigne ta table.</li>
-              <li><b>La partie démarre</b> dès que la table est complète.</li>
+              <li><b>Lance la partie</b> dès 2 joueurs, ou attends d'être 4 : elle démarre alors toute seule.</li>
               <li><b>Chacun pour soi</b>, à 2, 3 ou 4.</li>
             </ol>
           </div>
@@ -84,15 +78,14 @@
         $('.shortcuts', root).append(b);
       });
 
-      const allowed = PLAYERS.filter((o) => C.can('play' + o.value));
-      if (!isRoot && !allowed.length) {
+      const allowed = [2, 3, 4].some((k) => C.can('play' + k));
+      if (!isRoot && !allowed) {
         $('.modes-head', root).hidden = true;
         $('.modes', root).innerHTML = `<div class="card empty">${icon('lock', 'lg')}<p>Aucun format de partie ne t'est ouvert pour l'instant. Demande à un administrateur.</p></div>`;
       } else if (isRoot) {
         $('.modes-head', root).hidden = true;
         $('.modes', root).innerHTML = `<div class="card empty">${icon('crown', 'lg')}<p>Le compte root administre le jeu mais ne joue pas.</p></div>`;
       } else {
-        if (!allowed.some((o) => o.value === players)) players = allowed[0].value;
         MODES.forEach((m, i) => {
           const c = C.color(m.color);
           const b = el(`<button class="mode-card" style="--mc:${c.main};--me:${c.edge};animation-delay:${i * 60}ms">
@@ -100,7 +93,7 @@
             <span class="mode-body"><span class="mode-title"></span><span class="mode-sub"></span></span>
             <span class="mode-foot">
               <span><small>Objectif</small><b>${m.target} pts</b></span>
-              <span><small>Joueurs</small><b class="mode-players">${players}</b></span>
+              <span><small>Joueurs</small><b>2 à 4</b></span>
               <span><small>Durée</small><b>${m.time}</b></span>
             </span></button>`);
           $('.mode-title', b).textContent = m.title;
@@ -108,12 +101,6 @@
           b.onclick = () => createRoom(m.target, b);
           $('.modes', root).append(b);
         });
-        $('.players-slot', root).append(C.segmented(allowed, players, (v) => {
-          players = v;
-          localStorage.setItem('crib.players', v);
-          C.sound.play('click');
-          C.$$('.mode-players', root).forEach((b) => { b.textContent = v; b.classList.toggle('bump', false); void b.offsetWidth; b.classList.add('bump'); });
-        }));
       }
 
       if (C.state.room) {
@@ -138,7 +125,7 @@
   // ---------------------------------------------------------------- accueil en direct
   let mounted = null;
   const STATUS = { free: 'Disponible', waiting: 'Attend une partie', playing: 'En partie' };
-  const modeText = (r) => `${r.size} joueurs, ${r.target} pts`;
+  const modeText = (r) => `${r.target === 61 ? 'Partie courte' : 'Partie classique'}, ${r.count} sur 4`;
 
   function renderRooms() {
     const box = $('.room-list', mounted);

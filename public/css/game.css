@@ -152,7 +152,12 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
 .wseat.on .avatar { animation: pop .4s var(--spring); }
 .wseat-empty { width: 40px; height: 40px; border-radius: 50%; border: 2px dashed var(--surface-3); display: grid; place-items: center; color: var(--faint); animation: blink 1.6s infinite; }
 @keyframes blink { 50% { opacity: .4; } }
-.wait-invite { width: 100%; margin-top: 4px; }
+.wait-invite, .wait-start { width: 100%; margin-top: 4px; }
+@media (max-width: 480px) {
+  .wait-seats { gap: 6px; flex-wrap: nowrap; }
+  .wseat { width: 62px; }
+  .wseat small { max-width: 62px; }
+}
 
 /* Fin de partie : bilan */
 .end-veil { position: absolute; inset: 0; z-index: 1500; background: rgba(6,8,10,.72); display: grid; place-items: center; animation: fade .3s; border-radius: var(--r); overflow: hidden; }

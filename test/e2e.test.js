@@ -107,6 +107,8 @@ test('partie complète en 61 points, revanche et départ', async (t) => {
   autoplay(a);
   autoplay(b);
   await b.call('POST', `/api/rooms/${room}/join`);
+  await assert.rejects(b.call('POST', '/api/room/start'), { status: 403 });
+  await a.call('POST', '/api/room/start');
 
   const end = await a.waitFor((s) => s.phase === 'gameover', 60000);
   assert.ok(end.scores.includes(61), 'un joueur atteint 61');
@@ -150,9 +152,11 @@ for (const players of [3, 4]) {
       await cs[i].call('POST', '/api/auth/guest', { name: `Joueur${i + 1}` });
       await cs[i].listen();
     }
-    const { room } = await cs[0].call('POST', '/api/rooms', { target: 61, players });
+    const { room } = await cs[0].call('POST', '/api/rooms', { target: 61 });
     cs.forEach(autoplay);
     for (let i = 1; i < players; i++) await cs[i].call('POST', `/api/rooms/${room}/join`);
+    // À 4 la table est pleine et la partie démarre seule ; sinon l'hôte la lance.
+    if (players < 4) await cs[0].call('POST', '/api/room/start');
     const first = await cs[0].waitFor((s) => s.phase === 'discard');
     assert.strictEqual(first.n, players);
     assert.strictEqual(first.hands[first.you].length, 5);
@@ -174,7 +178,7 @@ test('tables fantômes', async (t) => {
   await b.call('POST', '/api/auth/guest', { name: 'Bruno' });
   await a.listen();
   await b.listen();
-  const { room } = await a.call('POST', '/api/rooms', { target: 61, players: 3 });
+  const { room } = await a.call('POST', '/api/rooms', { target: 61 });
   await b.call('POST', `/api/rooms/${room}/join`);
   await b.waitEvent('lobby', (l) => l.rooms.some((r) => r.code === room && r.count === 2));
   // Alice quitte le site : elle perd sa place, Bruno reste seul à la table.
@@ -202,7 +206,7 @@ test('accueil en direct et invitations', async (t) => {
   const [ka, kb, kc] = [await keyOf(a), await keyOf(b), await keyOf(c)];
 
   // Une partie créée apparaît chez les autres, avec le statut de son créateur.
-  const { room } = await a.call('POST', '/api/rooms', { target: 121, players: 2 });
+  const { room } = await a.call('POST', '/api/rooms', { target: 121 });
   const lb = await b.waitEvent('lobby', (l) => l.rooms.some((r) => r.code === room));
   assert.strictEqual(lb.rooms[0].count, 1);
   assert.strictEqual(lb.online.find((p) => p.key === ka).status, 'waiting');
@@ -228,17 +232,17 @@ test('accueil en direct et invitations', async (t) => {
   await b.waitEvent('invite', (i) => i.id === inv2.id);
   const acc = await b.call('POST', `/api/invites/${inv2.id}/accept`);
   assert.strictEqual(acc.room, room);
-  await b.waitFor((s) => s.room === room && s.phase !== 'waiting');
   await a.waitEvent('notice', (n) => /accepté/.test(n.text));
+  await a.call('POST', '/api/room/start');
+  await b.waitFor((s) => s.room === room && s.phase !== 'waiting');
   const after = await c.waitEvent('lobby', (l) => l.online.some((p) => p.key === kb && p.status === 'playing'));
   assert.ok(!after.rooms.some((r) => r.code === room), 'une partie commencée sort de la liste');
   await assert.rejects(c.call('POST', '/api/invites', { to: kb }), { status: 409 });
   await assert.rejects(a.call('POST', '/api/invites', { to: kc }), { status: 409 });
 
   // Sans réponse, l'invitation expire et l'invitant est prévenu.
-  const inv3 = await d.call('POST', '/api/invites', { to: kc, target: 61, players: 3 });
+  const inv3 = await d.call('POST', '/api/invites', { to: kc, target: 61 });
   const got3 = await c.waitEvent('invite', (i) => i.id === inv3.id);
-  assert.strictEqual(got3.size, 3);
   assert.strictEqual(got3.target, 61);
   await c.waitEvent('invite-end', (e) => e.id === inv3.id);
   await d.waitEvent('notice', (n) => /pas répondu/.test(n.text));
@@ -304,17 +308,23 @@ test('administration : statuts, groupes et droits, réglages, succès, sauvegard
   const rootId = players.find((p) => p.role === 'root').id;
   await assert.rejects(r.call('POST', `/api/admin/players/${rootId}/delete`), { status: 403 });
 
-  // Droits par groupe : sans le droit, pas de partie à 3.
+  // Droits par groupe : sans le droit, pas de partie à 2, vérifié au lancement.
   const { groups } = await r.call('GET', '/api/admin/groups');
   const gen = groups.find((g) => g.isDefault);
-  await r.call('POST', `/api/admin/groups/${gen.id}`, { rights: { play3: false } });
-  await assert.rejects(a.call('POST', '/api/rooms', { target: 61, players: 3 }), { status: 403 });
-  // Un second groupe rend le droit (les droits se cumulent).
+  await r.call('POST', `/api/admin/groups/${gen.id}`, { rights: { play2: false } });
+  const { room } = await a.call('POST', '/api/rooms', { target: 61 });
+  await b.call('POST', `/api/rooms/${room}/join`);
+  await assert.rejects(a.call('POST', '/api/room/start'), { status: 403 });
+  // Un second groupe rend le droit (les droits se cumulent), il manque encore à Bruno.
   const club = (await r.call('POST', '/api/admin/groups', { name: 'Club', color: 'red' })).group;
   await assert.rejects(r.call('POST', `/api/admin/groups/${gen.id}/delete`), { status: 400 });
   await r.call('POST', `/api/admin/players/${idOf('Alice')}/groups`, { groups: [gen.id, club.id] });
-  await a.call('POST', '/api/rooms', { target: 61, players: 3 });
+  await assert.rejects(a.call('POST', '/api/room/start'), (e) => e.status === 403 && /Bruno/.test(e.message));
+  await r.call('POST', `/api/admin/players/${idOf('Bruno')}/groups`, { groups: [gen.id, club.id] });
+  await a.call('POST', '/api/room/start');
+  await b.call('POST', '/api/room/leave');
   await a.call('POST', '/api/room/leave');
+  await r.call('POST', `/api/admin/players/${idOf('Bruno')}/groups`, { groups: [gen.id] });
 
   // Joueur isolé : invisible, ne peut pas inviter.
   await r.call('POST', `/api/admin/players/${idOf('Bruno')}/status`, { status: 'isolated' });

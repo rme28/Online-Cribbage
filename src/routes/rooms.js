@@ -8,17 +8,21 @@ const rooms = require('../game/rooms');
 route('POST', '/api/rooms', async (req) => {
   const p = requirePlayer(req);
   const body = await readJson(req);
-  checkFormat(p, body.players);
-  return { room: rooms.create(p, body.target, body.players) };
+  checkFormat(p);
+  return { room: rooms.create(p, body.target) };
 });
 
 route('POST', '/api/rooms/:code/join', async (req, res, params) => {
   const p = requirePlayer(req);
   // On rejoint seulement une table visible dans les parties en attente (pas de code à partager).
   if (!can(p, 'online')) throw new HttpError(403, 'Tu ne vois pas les parties en attente.');
-  const size = rooms.sizeOf(params.code);
-  if (size) checkFormat(p, size);
+  checkFormat(p);
   return { room: rooms.join(p, params.code) };
+});
+
+route('POST', '/api/room/start', async (req) => {
+  rooms.start(requirePlayer(req));
+  return { ok: true };
 });
 
 route('POST', '/api/room/leave', async (req) => {

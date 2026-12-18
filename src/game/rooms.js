@@ -15,6 +15,7 @@ const changed = () => events.emit('change');
 const rooms = new Map();    // identifiant interne -> salon
 const userRoom = new Map(); // clé joueur -> identifiant du salon
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX = 4; // une table accueille jusqu'à 4 joueurs, l'hôte lance dès 2
 
 function newCode() {
   let code;
@@ -24,6 +25,12 @@ function newCode() {
 
 function snapshot(p) {
   return { key: p.key, name: p.name, icon: p.icon, color: p.color, guest: !!p.guest };
+}
+
+// Droits de chaque joueur assis, gardés à part pour ne jamais être envoyés aux autres.
+function seat(room, p, i) {
+  room.seats[i] = snapshot(p);
+  room.rights.set(p.key, p.rights || {});
 }
 
 function playersInfo(room) {
@@ -50,30 +57,68 @@ function sendState(key, res) {
   realtime.sendRes(res, 'game', viewFor(room, seat));
 }
 
-function startIfFull(room) {
-  if (room.seats.every(Boolean) && !room.game) {
-    room.game = new Game({ target: room.target, players: room.size, onEnd: (g) => stats.record(room.seats, g) }, () => push(room));
-    room.game.start(); // diffuse l'état
-    changed();
-    return true;
+// Chacun doit avoir accès au format choisi (droits par groupe, relus au lancement).
+function rightsOf(room, key) {
+  if (key.startsWith('u')) {
+    const p = require('../accounts').principalById(key.slice(1));
+    if (p) return p.rights || {};
   }
-  return false;
+  return room.rights.get(key) || {};
+}
+function checkRights(room, n) {
+  const out = room.seats.filter((s) => s && !rightsOf(room, s.key)['play' + n]).map((s) => s.name);
+  if (out.length) throw new HttpError(403, `${out.join(', ')} ${out.length > 1 ? 'n\'ont' : 'n\'a'} pas accès aux parties à ${n} joueurs.`);
 }
 
-function create(p, target, players) {
-  const size = [2, 3, 4].includes(Number(players)) ? Number(players) : 2;
+function launch(room) {
+  const players = room.seats.filter(Boolean);
+  checkRights(room, players.length);
+  room.size = players.length;
+  room.seats = players;
+  room.game = new Game({ target: room.target, players: room.size, onEnd: (g) => stats.record(room.seats, g) }, () => push(room));
+  room.game.start(); // diffuse l'état
+  changed();
+}
+
+// Retour à l'attente : la table se rouvre jusqu'à 4 places.
+function reopen(room) {
+  if (room.game) { room.game.destroy(); room.game = null; }
+  room.size = MAX;
+  room.seats = [...room.seats.filter(Boolean), ...Array(MAX).fill(null)].slice(0, MAX);
+}
+
+// L'hôte lance la partie quand il veut, dès 2 joueurs.
+function start(p) {
+  const { room } = currentRoom(p);
+  if (room.game) throw new HttpError(409, 'La partie a déjà commencé.');
+  if (room.host !== p.key) throw new HttpError(403, 'Seul l\'hôte de la table lance la partie.');
+  if (room.seats.filter(Boolean).length < 2) throw new HttpError(409, 'Il faut au moins un autre joueur.');
+  launch(room);
+}
+
+// Table pleine : la partie démarre toute seule.
+function startIfFull(room) {
+  if (room.game || !room.seats.every(Boolean)) return false;
+  try { launch(room); return true; } catch (e) {
+    realtime.sendTo(room.host, 'notice', { text: e.message });
+    return false;
+  }
+}
+
+function create(p, target) {
   leave(p);
   const room = {
     code: newCode(),
     target: Number(target) === 61 ? 61 : 121,
-    size,
-    seats: Array(size).fill(null),
+    size: MAX,
+    seats: Array(MAX).fill(null),
+    rights: new Map(),
     host: p.key,
     game: null,
     lastActive: Date.now(),
     createdAt: Date.now(),
   };
-  room.seats[0] = snapshot(p);
+  seat(room, p, 0);
   rooms.set(room.code, room);
   userRoom.set(p.key, room.code);
   push(room);
@@ -85,10 +130,10 @@ function join(p, code) {
   const room = rooms.get(String(code || '').toUpperCase().trim());
   if (!room) throw new HttpError(404, 'Cette partie n\'existe plus.');
   if (room.seats.some((s) => s && s.key === p.key)) { push(room); return room.code; }
-  const seat = room.seats.findIndex((s) => !s);
-  if (seat < 0 || room.game) throw new HttpError(409, 'Cette partie est déjà complète.');
+  const free = room.seats.findIndex((s) => !s);
+  if (free < 0 || room.game) throw new HttpError(409, 'Cette partie est déjà complète.');
   leave(p);
-  room.seats[seat] = snapshot(p);
+  seat(room, p, free);
   userRoom.set(p.key, room.code);
   if (!startIfFull(room)) { push(room); changed(); }
   return room.code;
@@ -99,11 +144,11 @@ function leave(p) {
   userRoom.delete(p.key);
   const room = code && rooms.get(code);
   if (!room) return;
-  const seat = room.seats.findIndex((s) => s && s.key === p.key);
-  if (seat >= 0) room.seats[seat] = null;
-  if (room.game) { room.game.destroy(); room.game = null; }
-  // Les joueurs restants se tassent vers les premières places.
-  room.seats = [...room.seats.filter(Boolean), ...Array(room.size).fill(null)].slice(0, room.size);
+  const at = room.seats.findIndex((s) => s && s.key === p.key);
+  if (at >= 0) room.seats[at] = null;
+  room.rights.delete(p.key);
+  // La partie s'arrête ; les joueurs restants se tassent et la table se rouvre.
+  reopen(room);
   if (!room.seats.some(Boolean)) { rooms.delete(room.code); changed(); return; }
   if (!room.seats.some((s) => s && s.key === room.host)) room.host = room.seats.find(Boolean).key;
   room.seats.forEach((s) => s && realtime.sendTo(s.key, 'notice', { text: `${p.name} a quitté la partie.` }));
@@ -153,8 +198,6 @@ function refreshProfile(p) {
   const seat = room.seats.find((s) => s && s.key === p.key);
   if (seat) { seat.icon = p.icon; seat.color = p.color; push(room); changed(); }
 }
-
-function sizeOf(code) { const r = rooms.get(String(code || '').toUpperCase()); return r ? r.size : 0; }
 
 function roomOf(key) { return rooms.get(userRoom.get(key)) || null; }
 
@@ -227,4 +270,4 @@ function close(room) {
 
 setInterval(sweep, Math.max(50, 5000 * TIME_SCALE)).unref();
 
-module.exports = { sweep, sizeOf, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };
+module.exports = { MAX, sweep, start, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };

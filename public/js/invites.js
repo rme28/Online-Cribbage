@@ -2,14 +2,9 @@
 /* Invitations : envoyer à un joueur connecté, et bandeau en bas à droite pour répondre. */
 (() => {
   const { el, esc, icon } = C;
-  const PLAYERS = [
-    { value: 2, label: '2 joueurs' },
-    { value: 3, label: '3 joueurs' },
-    { value: 4, label: '4 joueurs' },
-  ];
   const TARGETS = [
-    { value: 121, label: '121 points' },
-    { value: 61, label: '61 points' },
+    { value: 121, label: 'Classique, 121 pts' },
+    { value: 61, label: 'Courte, 61 pts' },
   ];
   const banners = new Map(); // id -> { node, timer }
 
@@ -37,21 +32,18 @@
   C.invitePlayer = (player) => {
     const g = C.state.game;
     if (C.state.room && g && g.phase === 'waiting') { send(player); return; }
-    let players = Number(localStorage.getItem('crib.players')) || 2;
     let target = Number(localStorage.getItem('crib.target')) || 121;
     const body = el(`<div class="invite-form">
-      <div class="invite-who">${C.avatar(player, 'lg')}<div><b>${esc(player.name)}</b><p class="muted">Une nouvelle partie est créée et ${esc(player.name)} reçoit l'invitation. Tu pourras inviter d'autres joueurs depuis la table.</p></div></div>
-      <span class="micro">Joueurs</span><div class="slot-p"></div>
-      <span class="micro">Objectif</span><div class="slot-t"></div>
+      <div class="invite-who">${C.avatar(player, 'lg')}<div><b>${esc(player.name)}</b><p class="muted">Une nouvelle partie est créée et ${esc(player.name)} reçoit l'invitation. Tu pourras inviter jusqu'à 4 joueurs depuis la table, puis lancer la partie.</p></div></div>
+      <span class="micro">Partie</span><div class="slot-t"></div>
     </div>`);
-    body.querySelector('.slot-p').append(C.segmented(PLAYERS, players, (v) => { players = v; localStorage.setItem('crib.players', v); }));
     body.querySelector('.slot-t').append(C.segmented(TARGETS, target, (v) => { target = v; localStorage.setItem('crib.target', v); }));
     C.modal({
       title: 'Inviter un joueur',
       body,
       actions: [
         { label: 'Annuler', kind: 'soft' },
-        { label: 'Envoyer l\'invitation', onClick: async (close) => { if (await send(player, { players, target })) close(); } },
+        { label: 'Envoyer l\'invitation', onClick: async (close) => { if (await send(player, { target })) close(); } },
       ],
     });
   };
@@ -107,7 +99,7 @@
     if (!C.state.me || banners.has(inv.id)) return;
     const total = inv.seconds * 1000;
     const left = () => Math.max(0, inv.expiresAt - Date.now());
-    const mode = `${inv.size} joueurs, ${inv.target} points`;
+    const mode = inv.target === 61 ? 'Partie courte, 61 points' : 'Partie classique, 121 points';
     const node = el(`<div class="invite-banner" role="alertdialog" aria-label="Invitation">
       <div class="inv-top">${C.avatar(inv.from)}<div class="inv-text"><b>${esc(inv.from.name)}</b> t'invite à jouer<small>${esc(mode)}</small></div><span class="inv-sec"></span></div>
       <div class="inv-bar"><i></i></div>

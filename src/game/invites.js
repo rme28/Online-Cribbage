@@ -14,7 +14,7 @@ const MAX_PENDING = 5;
 const invites = new Map(); // id -> invitation
 
 const pub = (inv) => ({
-  id: inv.id, from: inv.from, room: inv.room, target: inv.target, size: inv.size,
+  id: inv.id, from: inv.from, room: inv.room, target: inv.target,
   expiresAt: inv.expiresAt, seconds: INVITE_SECONDS,
 });
 
@@ -44,8 +44,8 @@ function send(p, body) {
   if (room && !room.seats.some((s) => !s)) throw new HttpError(409, 'Ta table est déjà complète.');
   if (room && room.seats.some((s) => s && s.key === toKey)) throw new HttpError(409, `${target.name} est déjà à ta table.`);
   if (!room) {
-    require('../access').checkFormat(p, body.players);
-    rooms.create(p, body.target, body.players);
+    require('../access').checkFormat(p);
+    rooms.create(p, body.target);
     room = rooms.roomOf(p.key);
   }
 
@@ -56,7 +56,6 @@ function send(p, body) {
     to: toKey,
     room: room.code,
     target: room.target,
-    size: room.size,
     expiresAt: Date.now() + INVITE_SECONDS * 1000,
   };
   inv.timer = setTimeout(() => {

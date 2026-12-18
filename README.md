@@ -10,7 +10,7 @@ Serveur Node.js sans aucune dépendance npm, base SQLite intégrée (`node:sqlit
 - Compte `root` d'administration, créé au démarrage depuis la variable `ROOT_PASSWORD`
 - Accueil en direct : parties en attente (bouton Rejoindre) et joueurs connectés
 - Invitations entre joueurs connectés : bandeau en bas à droite, Accepter ou Refuser en 45 secondes
-- Parties à 2, 3 ou 4 joueurs (chacun pour soi), en 121 ou 61 points, rejointes depuis la liste des parties en attente ou sur invitation
+- Parties classiques (121 points) ou courtes (61 points), de 2 à 4 joueurs chacun pour soi : on rejoint une table depuis la liste des parties en attente ou sur invitation, l'hôte lance quand il veut dès 2 joueurs, et la partie démarre seule à 4
 - Tables abandonnées supprimées : un joueur qui quitte le site perd sa place au bout de 30 secondes
 - Profil : avatar modifiable, statistiques des parties (victoires, série, plus belle main, skunks, origine des points, dernières parties), réglages (manche suivante automatique, son du chat, confirmation avant de quitter, sons, animations réduites), changement de mot de passe, déconnexion des autres appareils, suppression du compte
 - Progression : niveau et expérience gagnés à chaque partie, et chaque façon de marquer (quinze, paires, suites, couleur, go, skunk…) avec son statut : jamais vue, découverte, habituelle, maîtrisée

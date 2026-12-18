@@ -29,9 +29,10 @@ function requireSuper(req) {
   if (p.role !== 'root' && p.role !== 'superadmin') throw new HttpError(403, 'Réservé aux super admins.');
   return p;
 }
-function checkFormat(p, players) {
-  const n = [2, 3, 4].includes(Number(players)) ? Number(players) : 2;
-  if (!can(p, 'play' + n)) throw new HttpError(403, n === 4 ? 'Les parties à 4 ne te sont pas ouvertes.' : `Les parties à ${n} joueurs ne te sont pas ouvertes.`);
+// Pour s'asseoir à une table, il faut avoir accès à au moins un format (2, 3 ou 4 joueurs).
+// Le nombre exact est vérifié au lancement de la partie.
+function checkFormat(p) {
+  if (![2, 3, 4].some((n) => can(p, 'play' + n))) throw new HttpError(403, 'Aucun format de partie ne t\'est ouvert.');
 }
 
 module.exports = { requireUser, requirePlayer, requireRight, requireSuper, can, checkFormat };

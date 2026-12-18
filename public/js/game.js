@@ -36,6 +36,7 @@
         <h2 class="wait-title"></h2>
         <div class="wait-seats"></div>
         <p class="muted wait-hint"></p>
+        <button class="btn wait-start" data-start hidden></button>
         <button class="btn green wait-invite" data-invite>${icon('invite', 'sm')}Inviter un joueur connecté</button>
       </div>
       <div class="end-veil" hidden><div class="confetti"></div><div class="end-card">
@@ -563,7 +564,7 @@
     slot.style.top = g.yMid + g.ch / 2 - 24 + 'px';
 
     renderWait(st);
-    q('.room-chip').textContent = `${n} joueurs, ${st.target} pts`;
+    q('.room-chip').textContent = st.phase === 'waiting' ? `Jusqu'à 4 joueurs, ${st.target} pts` : `${n} joueurs, ${st.target} pts`;
   }
 
   // Réglage « manche suivante automatique » : compte à rebours sur le bouton.
@@ -587,9 +588,19 @@
     q('.wait-box').hidden = !wait;
     if (!wait) return;
     const P = st.players || [];
-    const missing = P.filter((p) => !p).length;
-    q('.wait-title').textContent = missing === 1 ? (n === 2 ? 'On attend ton adversaire' : 'Plus qu\'un joueur') : `On attend encore ${missing} joueurs`;
-    q('.wait-hint').textContent = 'Ta table est visible dans les parties en attente. Tu peux aussi inviter un joueur connecté.';
+    const count = P.filter(Boolean).length;
+    const host = P.find((p) => p && p.key === st.host);
+    const isHost = st.host === C.state.me.key;
+    q('.wait-title').textContent = count < 2 ? 'On attend d\'autres joueurs' : `${count} joueurs à table`;
+    q('.wait-hint').textContent = count < 2
+      ? 'Ta table est visible dans les parties en attente, et tu peux inviter un joueur connecté. Tu pourras lancer dès le 2e joueur.'
+      : isHost
+        ? (count < 4 ? 'Lance quand tout le monde est là. À 4, la partie démarre toute seule.' : '')
+        : `${host ? host.name : 'L\'hôte'} lance la partie quand la table est prête.`;
+    const startBtn = q('[data-start]');
+    startBtn.hidden = !isHost || count < 2;
+    startBtn.innerHTML = `${icon('play', 'sm')}Lancer à ${count} joueurs`;
+    q('[data-invite]').hidden = count >= 4;
     const seats = q('.wait-seats');
     const key = P.map((p) => (p ? p.key + p.connected : '-')).join('|');
     if (seats.dataset.k !== key) {
@@ -824,6 +835,12 @@
       q('[data-rules]').onclick = () => C.showRules();
       q('.action').onclick = onAction;
       q('[data-invite]').onclick = () => C.pickInvite();
+      q('[data-start]').onclick = async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { await C.api('POST', 'api/room/start'); C.sound.play('ok'); } catch (ex) { C.toast(ex.message, { kind: 'error' }); }
+        b.disabled = false;
+      };
       q('[data-home]').onclick = leave;
       q('[data-rematch]').onclick = () => { C.sound.play('click'); act({ type: 'ready' }); };
       q('.chatbar').onsubmit = (e) => {
