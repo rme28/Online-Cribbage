@@ -8,14 +8,16 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
 .room-chip:empty { display: none; }
 
 /* Étapes de la manche */
-.phases { flex: 1; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); max-width: 680px; margin: 0 auto; padding-bottom: 20px; }
+.phases { flex: 1; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); max-width: 680px; margin: 0 auto; padding-bottom: 34px; align-items: end; }
 .ph { text-align: center; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); position: relative; transition: color .3s; }
-.ph::after { content: ""; position: absolute; left: 50%; bottom: -17px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--surface-3); z-index: 2; transition: all .35s var(--spring); }
+.ph { line-height: 1.25; }
+/* Les pastilles sont centrées sur la ligne, 19 px sous les libellés : même la grosse pastille active ne touche pas le texte. */
+.ph::after { content: ""; position: absolute; left: 50%; bottom: -26px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--surface-3); z-index: 2; transition: all .35s var(--spring); }
 .ph.done { color: var(--muted); }
 .ph.done::after { background: var(--brand); }
 .ph.cur { color: var(--text); }
-.ph.cur::after { background: var(--brand); width: 22px; height: 22px; margin-left: -11px; bottom: -21px; box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--brand); }
-.ph-line { position: absolute; left: 12.5%; right: 12.5%; bottom: 3px; height: 6px; border-radius: 3px; background: var(--surface-3); }
+.ph.cur::after { background: var(--brand); width: 22px; height: 22px; margin-left: -11px; bottom: -30px; box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--brand); }
+.ph-line { position: absolute; left: 12.5%; right: 12.5%; bottom: 12px; height: 6px; border-radius: 3px; background: var(--surface-3); }
 .ph-fill { height: 100%; width: 0; background: var(--brand); border-radius: 3px; transition: width .5s var(--ease); }
 
 /* Planche */
@@ -51,6 +53,7 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
 .p-me { bottom: 4px; }
 .pname { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; max-width: 220px; }
 .pname .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pname .me-tag { flex: none; color: var(--muted); font-weight: 700; }
 .pname .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); flex: none; }
 .pname .dot.off { background: var(--faint); }
 .dealer-badge { visibility: hidden; color: #2a1d00; background: var(--gold); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; flex: none; }
@@ -135,7 +138,7 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
 .pop-pts { font-size: 26px; font-weight: 800; color: var(--muted); }
 .pop-pts.gain { font-size: 40px; color: var(--pc); animation: floatUp 1.1s var(--ease) forwards; }
 @keyframes floatUp { 0% { transform: translateY(14px); opacity: 0; } 25% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
-.status { position: absolute; left: 50%; transform: translateX(-50%); z-index: 600; font-weight: 700; font-size: 16px; color: var(--muted); background: var(--surface); padding: 6px 16px; border-radius: 999px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.status { position: absolute; left: 50%; transform: translateX(-50%); z-index: 600; font-weight: 700; font-size: 16px; color: var(--muted); background: var(--surface); padding: 6px 16px; border-radius: 18px; width: max-content; max-width: 92%; text-align: center; }
 .status:empty { display: none; }
 /* Le bouton est placé par son conteneur : son propre déplacement au clic ne le décale plus. */
 .action-slot { position: absolute; z-index: 700; transform: translateX(-50%); }
@@ -213,7 +216,9 @@ body[data-screen="jeu"] #view { height: calc(100vh - var(--top-h)); height: calc
   .room-chip { display: none; }
   .pscore { font-size: 28px; }
   .pinfo .avatar.lg { width: 46px; height: 46px; }
-  .pname { font-size: 13px; max-width: 120px; }
+  .pname { font-size: 13px; max-width: 160px; }
+  .pname .me-tag { display: none; }
+  .status { font-size: 14px; padding: 5px 12px; }
   .pop-label { font-size: 38px; }
   .popup.big .pop-label { font-size: 46px; }
   .p-chip { flex-direction: column; padding: 5px 6px 4px; gap: 1px; border-radius: 12px; border-left: 0; border-top: 3px solid var(--pc); }

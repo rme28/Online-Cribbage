@@ -17,7 +17,7 @@
         <div class="ph" data-ph="crib"><span>Compte du crib</span></div>
         <div class="ph-line"><div class="ph-fill"></div></div>
       </div>
-      <span class="room-chip" title="Code de la partie"></span>
+      <span class="room-chip"></span>
       <button class="icon-btn" data-rules title="Règles">${icon('help')}</button>
     </div>
     <div class="board-wrap"><svg class="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
@@ -374,7 +374,7 @@
       const r = rel(s);
       const cls = r === 0 ? 'p-me' : n === 2 ? 'p-opp' : 'p-chip';
       box.append(el(`<div class="pinfo ${cls}" data-seat="${s}">
-        <div class="pname"><span class="dealer-badge" title="Donneur">${icon('crown', 'sm')}</span><span class="dot"></span><span class="nm"></span></div>
+        <div class="pname"><span class="dealer-badge" title="Donneur">${icon('crown', 'sm')}</span><span class="dot"></span><span class="nm"></span><span class="me-tag" hidden>(toi)</span></div>
         <div class="prow"><span class="av"></span><span class="pscore">0</span></div>
         <div class="bubble"></div></div>`));
     }
@@ -389,10 +389,8 @@
       const pl = P[s];
       const r = rel(s);
       box.style.setProperty('--pc', main(s));
-      let label = pl ? pl.name : 'Place libre';
-      if (pl && r === 0) label += ' (toi)';
-      else if (pl && teams && sideOf(s) === sideOf(mySeat)) label += ' (équipe)';
-      box.querySelector('.nm').textContent = label;
+      box.querySelector('.nm').textContent = pl ? pl.name : 'Libre';
+      box.querySelector('.me-tag').hidden = !(pl && r === 0);
       box.querySelector('.dot').classList.toggle('off', !(pl && pl.connected));
       const av = box.querySelector('.av');
       const avKey = pl ? `${pl.icon}|${pl.color}` : '-';
