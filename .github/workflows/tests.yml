@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Vérification de la syntaxe
+        run: for f in server.js src/*.js src/*/*.js public/js/*.js public/sw.js; do node --check "$f"; done
+      - name: Tests
+        run: npm test
+      - name: Construction de l'image Docker
+        run: docker build -t cribbage-web:test .

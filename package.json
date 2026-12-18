@@ -1,17 +1,14 @@
 {
   "name": "cribbage-web",
-  "version": "1.0.0",
-  "description": "Cribbage à 2 joueurs en ligne, dans le navigateur",
+  "version": "2.0.0",
+  "description": "Cribbage en ligne dans le navigateur, sans aucune dépendance",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node test/rules.test.js && node test/sim.test.js"
-  },
-  "dependencies": {
-    "ws": "^8.18.0"
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.13"
   }
 }

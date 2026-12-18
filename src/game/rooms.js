@@ -1,0 +1,202 @@
+'use strict';
+// Salons : création, arrivée et départ des joueurs, diffusion de l'état de la partie.
+const crypto = require('crypto');
+const { Game } = require('./engine');
+const stats = require('./stats');
+const realtime = require('../realtime');
+const { EventEmitter } = require('events');
+const { HttpError } = require('../http');
+
+// Prévient l'accueil quand la liste des parties ou l'état des joueurs change.
+const events = new EventEmitter();
+const changed = () => events.emit('change');
+
+const rooms = new Map();    // code -> salon
+const userRoom = new Map(); // clé joueur -> code
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function newCode() {
+  let code;
+  do { code = Array.from({ length: 5 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join(''); } while (rooms.has(code));
+  return code;
+}
+
+function snapshot(p) {
+  return { key: p.key, name: p.name, icon: p.icon, color: p.color, guest: !!p.guest };
+}
+
+function playersInfo(room) {
+  return room.seats.map((s) => (s ? { ...s, connected: realtime.isOnline(s.key) } : null));
+}
+
+function viewFor(room, seat) {
+  const base = room.game
+    ? room.game.view(seat)
+    : { phase: 'waiting', target: room.target, n: room.size, teams: room.size === 4, scores: Array(room.size === 4 ? 2 : room.size).fill(0), backs: Array(room.size === 4 ? 2 : room.size).fill(0), events: [] };
+  return { ...base, you: seat, players: playersInfo(room), room: room.code, host: room.host };
+}
+
+function push(room) {
+  room.lastActive = Date.now();
+  room.seats.forEach((s, i) => { if (s) realtime.sendTo(s.key, 'game', viewFor(room, i)); });
+}
+
+function sendState(key, res) {
+  const code = userRoom.get(key);
+  const room = code && rooms.get(code);
+  if (!room) { realtime.sendRes(res, 'game', null); return; }
+  const seat = room.seats.findIndex((s) => s && s.key === key);
+  realtime.sendRes(res, 'game', viewFor(room, seat));
+}
+
+function startIfFull(room) {
+  if (room.seats.every(Boolean) && !room.game) {
+    room.game = new Game({ target: room.target, players: room.size, onEnd: (g) => stats.record(room.seats, g) }, () => push(room));
+    room.game.start(); // diffuse l'état
+    changed();
+    return true;
+  }
+  return false;
+}
+
+function create(p, target, players) {
+  const size = [2, 3, 4].includes(Number(players)) ? Number(players) : 2;
+  leave(p);
+  const room = {
+    code: newCode(),
+    target: Number(target) === 61 ? 61 : 121,
+    size,
+    seats: Array(size).fill(null),
+    host: p.key,
+    game: null,
+    lastActive: Date.now(),
+    createdAt: Date.now(),
+  };
+  room.seats[0] = snapshot(p);
+  rooms.set(room.code, room);
+  userRoom.set(p.key, room.code);
+  push(room);
+  changed();
+  return room.code;
+}
+
+function join(p, code) {
+  const room = rooms.get(String(code || '').toUpperCase().trim());
+  if (!room) throw new HttpError(404, 'Partie introuvable. Vérifie le code.');
+  if (room.seats.some((s) => s && s.key === p.key)) { push(room); return room.code; }
+  const seat = room.seats.findIndex((s) => !s);
+  if (seat < 0 || room.game) throw new HttpError(409, 'Cette partie est déjà complète.');
+  leave(p);
+  room.seats[seat] = snapshot(p);
+  userRoom.set(p.key, room.code);
+  if (!startIfFull(room)) { push(room); changed(); }
+  return room.code;
+}
+
+function leave(p) {
+  const code = userRoom.get(p.key);
+  userRoom.delete(p.key);
+  const room = code && rooms.get(code);
+  if (!room) return;
+  const seat = room.seats.findIndex((s) => s && s.key === p.key);
+  if (seat >= 0) room.seats[seat] = null;
+  if (room.game) { room.game.destroy(); room.game = null; }
+  // Les joueurs restants se tassent vers les premières places.
+  room.seats = [...room.seats.filter(Boolean), ...Array(room.size).fill(null)].slice(0, room.size);
+  if (!room.seats.some(Boolean)) { rooms.delete(room.code); changed(); return; }
+  if (!room.seats.some((s) => s && s.key === room.host)) room.host = room.seats.find(Boolean).key;
+  room.seats.forEach((s) => s && realtime.sendTo(s.key, 'notice', { text: `${p.name} a quitté la partie.` }));
+  push(room);
+  changed();
+}
+
+function currentRoom(p) {
+  const code = userRoom.get(p.key);
+  const room = code && rooms.get(code);
+  if (!room) throw new HttpError(409, 'Tu n\'es dans aucune partie.');
+  return { room, seat: room.seats.findIndex((s) => s && s.key === p.key) };
+}
+
+function action(p, body) {
+  const { room, seat } = currentRoom(p);
+  const g = room.game;
+  if (!g) return;
+  switch (body.type) {
+    case 'discard': g.discard(seat, body.uids); break;
+    case 'play': g.playCard(seat, body.uid); break;
+    case 'ready': g.setReady(seat); break;
+    default: throw new HttpError(400, 'Action inconnue.');
+  }
+}
+
+function chat(p, text) {
+  const { room, seat } = currentRoom(p);
+  const t = String(text || '').trim().slice(0, 200);
+  if (!t) return;
+  room.seats.forEach((s) => s && realtime.sendTo(s.key, 'chat', { seat, text: t }));
+}
+
+function roomCodeOf(key) { return userRoom.get(key) || null; }
+
+// Où en est un joueur : libre, en attente dans un salon, ou en pleine partie.
+function statusOf(key) {
+  const room = rooms.get(userRoom.get(key));
+  if (!room) return 'free';
+  return room.game ? 'playing' : 'waiting';
+}
+
+// Un joueur change d'avatar : sa place et l'accueil suivent.
+function refreshProfile(p) {
+  const room = rooms.get(userRoom.get(p.key));
+  if (!room) return;
+  const seat = room.seats.find((s) => s && s.key === p.key);
+  if (seat) { seat.icon = p.icon; seat.color = p.color; push(room); changed(); }
+}
+
+function sizeOf(code) { const r = rooms.get(String(code || '').toUpperCase()); return r ? r.size : 0; }
+
+function roomOf(key) { return rooms.get(userRoom.get(key)) || null; }
+
+// Parties qui attendent encore des joueurs, visibles depuis l'accueil.
+function listOpen() {
+  const out = [];
+  for (const room of rooms.values()) {
+    if (room.game || !room.seats.some((s) => !s)) continue;
+    const host = room.seats.find((s) => s && s.key === room.host) || room.seats.find(Boolean);
+    out.push({
+      code: room.code,
+      target: room.target,
+      size: room.size,
+      count: room.seats.filter(Boolean).length,
+      host: host ? host.key : null,
+      players: room.seats.map((s) => (s ? { key: s.key, name: s.name, icon: s.icon, color: s.color } : null)),
+      createdAt: room.createdAt,
+    });
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// La présence change l'affichage des joueurs connectés.
+const refresh = (key) => {
+  const code = userRoom.get(key);
+  const room = code && rooms.get(code);
+  if (room) push(room);
+};
+realtime.bus.on('online', refresh);
+realtime.bus.on('offline', refresh);
+
+// Ménage des salons abandonnés.
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    const anyone = room.seats.some((s) => s && realtime.isOnline(s.key));
+    if (!anyone && now - room.lastActive > 2 * 3600 * 1000) {
+      if (room.game) room.game.destroy();
+      room.seats.forEach((s) => s && userRoom.delete(s.key));
+      rooms.delete(code);
+      changed();
+    }
+  }
+}, 60000).unref();
+
+module.exports = { sizeOf, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };

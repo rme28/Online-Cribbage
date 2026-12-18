@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14181e">
+  <title>Cribbage, hors connexion</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14181e; color: #eef1f4; padding: 24px; box-sizing: border-box;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.5; text-align: center; }
+    .box { max-width: 380px; background: #1d232b; border-radius: 18px; padding: 32px 26px; }
+    svg { width: 42px; height: 42px; fill: none; stroke: #6b7582; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 12px 0 6px; }
+    p { color: #98a2ae; margin: 0 0 22px; }
+    a { display: inline-block; background: #ff7a1a; color: #fff; font-weight: 700; text-decoration: none; border-radius: 12px; padding: 12px 22px 11px; box-shadow: 0 4px 0 #c45707; }
+    a:active { transform: translateY(4px); box-shadow: none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.1a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/></svg>
+    <h1>Pas de réseau</h1>
+    <p>Le Cribbage se joue en ligne. Vérifie ta connexion, les cartes t'attendent.</p>
+    <a href="./">Réessayer</a>
+  </div>
+</body>
+</html>

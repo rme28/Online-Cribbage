@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { scoreHand, scorePegging } = require('../game');
+const { scoreHand, scorePegging } = require('../src/game/rules');
 const C = (str) => { const m = str.match(/^(A|J|Q|K|\d+)(S|H|D|C)$/); const r = { A: 1, J: 11, Q: 12, K: 13 }[m[1]] || Number(m[1]); return { r, s: m[2], uid: str + Math.random() }; };
 const H = (s) => s.split(' ').map(C);
 const tot = (h, st, crib) => scoreHand(H(h), C(st), crib).reduce((a, c) => a + c.pts, 0);
