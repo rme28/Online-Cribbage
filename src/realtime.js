@@ -12,11 +12,12 @@ function frame(event, data) {
 function open(req, res, userKey) {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-store',
+    'Cache-Control': 'no-cache, no-store, no-transform', // no-transform : pas de compression par un proxy, qui retiendrait les messages
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no', // pas de mise en tampon derrière nginx
   });
-  res.write('retry: 2000\n\n');
+  // Un premier bloc assez gros pour que les proxys qui accumulent avant d'envoyer se vident tout de suite.
+  res.write(`:${' '.repeat(2048)}\nretry: 2000\n\n`);
   let set = clients.get(userKey);
   const first = !set;
   if (!set) { set = new Set(); clients.set(userKey, set); }
@@ -61,9 +62,9 @@ function kick(userKey) {
   for (const res of set) { try { res.end(); } catch { /* déjà fermé */ } }
 }
 
-// Garde les connexions ouvertes derrière les proxys.
+// Garde les connexions ouvertes derrière les proxys ; le client s'en sert pour voir si le flux est vivant.
 setInterval(() => {
-  for (const set of clients.values()) for (const res of set) { try { res.write(': ping\n\n'); } catch { /* fermé */ } }
-}, 25000).unref();
+  for (const set of clients.values()) for (const res of set) { try { res.write('event: ping\ndata: 0\n\n'); } catch { /* fermé */ } }
+}, 15000).unref();
 
 module.exports = { open, sendTo, sendRes, broadcast, isOnline, onlineKeys, kick, bus };

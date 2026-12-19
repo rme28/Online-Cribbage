@@ -125,15 +125,44 @@ window.C = (() => {
   let es = null;
   C.on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
   const emit = (ev, data) => (handlers[ev] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
+  // Les états de partie arrivent par le flux ou par le rattrapage : on garde toujours le plus récent.
+  let lastMsg = 0;
+  let lastGame = 0;
+  const deliverGame = (st) => {
+    lastGame = Date.now();
+    const cur = C.state.game;
+    if (st && cur && st.room === cur.room && (st.rev || 0) <= (cur.rev || 0)) return;
+    emit('game', st);
+  };
+  C.resync = async () => {
+    if (!C.state.me || C.state.me.role === 'root') return;
+    try { const d = await C.api('GET', 'api/room/state'); if (d.game || C.state.game) deliverGame(d.game); } catch { /* réseau absent */ }
+  };
+  // Après une action, si aucun état n'arrive vite, on va le chercher.
+  C.resyncSoon = (ms = 1500) => { const t = Date.now(); setTimeout(() => { if (lastGame < t) C.resync(); }, ms); };
+  const reconnect = () => { if (es) { es.close(); es = null; } C.connect(); C.resync(); };
+  // Veille : flux muet depuis trop longtemps (téléphone en veille, proxy), ou partie sans nouvelles.
+  setInterval(() => {
+    if (!es || document.hidden) return;
+    if (Date.now() - lastMsg > 40000) { reconnect(); return; }
+    if (C.state.room && Date.now() - lastGame > 6000) C.resync();
+  }, 3000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !es) return;
+    if (es.readyState === 2 || Date.now() - lastMsg > 20000) reconnect(); else C.resync();
+  });
   C.connect = () => {
     if (es) return;
+    lastMsg = Date.now();
     es = new EventSource('api/events');
+    es.addEventListener('ping', () => { lastMsg = Date.now(); });
     ['game', 'chat', 'notice', 'lobby', 'invite', 'invite-end', 'me', 'achievement'].forEach((ev) => es.addEventListener(ev, (e) => {
       let d = null;
+      lastMsg = Date.now();
       try { d = JSON.parse(e.data); } catch { return; }
-      emit(ev, d);
+      if (ev === 'game') deliverGame(d); else emit(ev, d);
     }));
-    es.onopen = () => { emit('online', true); };
+    es.onopen = () => { lastMsg = Date.now(); emit('online', true); };
     es.onerror = async () => {
       emit('online', false);
       // Session expirée : retour à la connexion.

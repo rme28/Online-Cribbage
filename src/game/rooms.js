@@ -41,12 +41,21 @@ function viewFor(room, seat) {
   const base = room.game
     ? room.game.view(seat)
     : { phase: 'waiting', target: room.target, n: room.size, teams: false, scores: Array(room.size).fill(0), backs: Array(room.size).fill(0), events: [] };
-  return { ...base, you: seat, players: playersInfo(room), room: room.code, host: room.host };
+  return { ...base, you: seat, players: playersInfo(room), room: room.code, host: room.host, rev: room.rev || 0 };
 }
 
+// Chaque diffusion porte un numéro croissant : le client ignore un état plus ancien que celui qu'il a.
 function push(room) {
   room.lastActive = Date.now();
+  room.rev = (room.rev || 0) + 1;
   room.seats.forEach((s, i) => { if (s) realtime.sendTo(s.key, 'game', viewFor(room, i)); });
+}
+
+// État courant d'un joueur, pour le rattrapage quand le flux temps réel a pris du retard.
+function stateFor(key) {
+  const room = rooms.get(userRoom.get(key));
+  if (!room) return null;
+  return viewFor(room, room.seats.findIndex((s) => s && s.key === key));
 }
 
 function sendState(key, res) {
@@ -270,4 +279,4 @@ function close(room) {
 
 setInterval(sweep, Math.max(50, 5000 * TIME_SCALE)).unref();
 
-module.exports = { MAX, sweep, start, create, join, leave, action, chat, sendState, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };
+module.exports = { MAX, sweep, start, create, join, leave, action, chat, sendState, stateFor, roomCodeOf, statusOf, roomOf, listOpen, refreshProfile, events };

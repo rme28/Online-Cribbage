@@ -25,7 +25,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; color-scheme: dark; scrollbar-color: var(--surface-3) transparent; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; color-scheme: dark; scrollbar-color: var(--surface-3) transparent; }
 * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 body {
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);

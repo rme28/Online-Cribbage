@@ -100,6 +100,8 @@ test('partie complète en 61 points, revanche et départ', async (t) => {
   await b.listen();
   t.after(() => { a.close(); b.close(); srv.stop(); });
 
+  const third = new Client(srv.base);
+  await third.call('POST', '/api/auth/guest', { name: 'Chloé' });
   const { room } = await a.call('POST', '/api/rooms', { target: 61 });
   await a.waitFor((s) => s.phase === 'waiting' && s.room === room);
   assert.strictEqual((await a.call('GET', '/api/me')).room, room);
@@ -109,6 +111,13 @@ test('partie complète en 61 points, revanche et départ', async (t) => {
   await b.call('POST', `/api/rooms/${room}/join`);
   await assert.rejects(b.call('POST', '/api/room/start'), { status: 403 });
   await a.call('POST', '/api/room/start');
+  // Rattrapage : l'état se relit à la demande, avec un numéro de version croissant.
+  const st1 = (await a.call('GET', '/api/room/state')).game;
+  assert.strictEqual(st1.room, room);
+  await new Promise((r) => setTimeout(r, 300));
+  const st2 = (await a.call('GET', '/api/room/state')).game;
+  assert.ok(st2.rev >= st1.rev && st1.rev > 0);
+  assert.strictEqual((await third.call('GET', '/api/room/state')).game, null);
 
   const end = await a.waitFor((s) => s.phase === 'gameover', 60000);
   assert.ok(end.scores.includes(61), 'un joueur atteint 61');
@@ -127,8 +136,6 @@ test('partie complète en 61 points, revanche et départ', async (t) => {
   assert.strictEqual(prog.played, 1);
   assert.ok(prog.elements.some((e) => e.count > 0), 'des façons de marquer sont comptées');
   assert.ok(prog.level.level >= 1);
-  const third = new Client(srv.base);
-  await third.call('POST', '/api/auth/guest', { name: 'Chloé' });
   await assert.rejects(third.call('POST', `/api/rooms/${room}/join`), { status: 409 });
 
   // Revanche : les deux joueurs sont prêts, une nouvelle partie démarre à 0.

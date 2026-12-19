@@ -25,6 +25,8 @@ route('POST', '/api/room/start', async (req) => {
   return { ok: true };
 });
 
+route('GET', '/api/room/state', async (req) => ({ game: rooms.stateFor(requirePlayer(req).key) }));
+
 route('POST', '/api/room/leave', async (req) => {
   rooms.leave(requirePlayer(req));
   return { ok: true };

@@ -101,7 +101,7 @@
   }
 
   // ---------------------------------------------------------------- actions
-  const act = (body) => C.api('POST', 'api/room/action', body).catch((e) => { pending = false; C.sound.play('error'); C.toast(e.message, { kind: 'error' }); render(); });
+  const act = (body) => C.api('POST', 'api/room/action', body).then(() => C.resyncSoon()).catch((e) => { pending = false; C.sound.play('error'); C.toast(e.message, { kind: 'error' }); render(); });
 
   async function leave() {
     const playing = S && !['waiting', 'gameover'].includes(S.phase);
@@ -250,7 +250,9 @@
     const t = q('.table');
     const W = t.clientWidth, H = t.clientHeight;
     const many = n > 2;
-    const ch = Math.round(Math.max(70, Math.min(150, H * (many ? 0.2 : 0.21), W * (many ? 0.1 : 0.115))));
+    // Sur téléphone (table étroite), les cartes prennent plus de largeur et se chevauchent davantage.
+    const narrow = W < 600;
+    const ch = Math.round(Math.max(70, Math.min(150, H * (many ? 0.2 : 0.21), W * (narrow ? (many ? 0.22 : 0.26) : (many ? 0.1 : 0.115)))));
     const cw = Math.round(ch * 0.71);
     t.style.setProperty('--cw', cw + 'px');
     t.style.setProperty('--ch', ch + 'px');
@@ -260,7 +262,8 @@
     const yMe = H - ch - pad - 8;
     const topBottom = yTop + ch * os + (many ? (W < 680 ? 84 : 50) : 0);
     const yMid = Math.round((topBottom + yMe) / 2 - ch / 2);
-    const cx = Math.round(W / 2 - Math.min(70, W * 0.05));
+    // Sur téléphone, la colonne de droite (nom, avatar, score) fait environ 96 px : la main se centre sur le reste.
+    const cx = narrow ? Math.round((W - 96) / 2) : Math.round(W / 2 - Math.min(70, W * 0.05));
     // Places des adversaires, de gauche à droite dans l'ordre du jeu.
     const k = n - 1;
     const margin = W * 0.04;
@@ -271,7 +274,7 @@
       W, H, cw, ch, cx, os, many, slots, slotW, yTop, yMe, yMid,
       dx: Math.max(18, Math.round(W * 0.04)),
       cribX: Math.round(W - cw * 1.9 - Math.max(24, W * 0.04)),
-      sp: Math.round(cw * 0.76),
+      sp: Math.round(cw * (narrow ? 0.56 : 0.76)),
     };
   }
 
